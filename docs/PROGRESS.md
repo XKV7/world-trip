@@ -11,7 +11,6 @@
 - 6단계 GitHub Actions, 자동 품질, 네 해상도 점검, README (`stage-6`)
 
 ## 다음 할 일
-- `.env.pages`에 apiKey, databaseURL, appId 넣기 (사용자가 Firebase 콘솔 화면을 보내 주기로 함)
 - 사용자가 직접: 익명 로그인, Realtime Database, 규칙 붙여 넣기, Pages와 기본 브랜치 설정
 - 실제 Firebase 프로젝트와 실제 폰·학교 PC에서 확인
 

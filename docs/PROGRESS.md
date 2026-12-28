@@ -11,7 +11,8 @@
 - 6단계 GitHub Actions, 자동 품질, 네 해상도 점검, README (`stage-6`)
 
 ## 다음 할 일
-- 사용자가 직접: Firebase 프로젝트 만들기, 규칙 배포, GitHub Secrets (README 참고)
+- `.env.pages`에 apiKey, databaseURL, appId 넣기 (사용자가 Firebase 콘솔 화면을 보내 주기로 함)
+- 사용자가 직접: 익명 로그인, Realtime Database, 규칙 붙여 넣기, Pages와 기본 브랜치 설정
 - 실제 Firebase 프로젝트와 실제 폰·학교 PC에서 확인
 
 ## 검사 방법
@@ -20,7 +21,6 @@ README의 "검사" 표를 본다.
 ## 확인하지 못한 것
 - 실제 기기의 FPS. 개발 환경에는 GPU가 없어 소프트웨어 렌더러로만 돌렸다. `?debug`로 직접 볼 수 있다
 - 실제 Firebase 프로젝트에서의 동작과 배포. Emulator로만 확인했다
-- GitHub Actions 실행. 문법과, 안에서 부르는 명령만 확인했다
 
 ## 알려진 문제
 - 없음 (확인하지 못한 것은 위에 따로 적었다)

@@ -51,35 +51,17 @@ npm run dev
 
 ## 인터넷에 올리기
 
-직접 올릴 때:
+`main`에 합치면 GitHub Actions가 검사를 모두 통과한 뒤 GitHub Pages에 올린다. PR에서는 검사만 한다. 주소는 <https://xkv7.github.io/world-trip/>이다.
 
-```bash
-npm run build
-```
+처음 한 번만 하면 되는 일:
 
-```bash
-npx firebase-tools@16 deploy --only hosting --project 프로젝트ID
-```
+1. 저장소 **Settings → Pages → Source**를 **GitHub Actions**로 바꾼다.
+2. 저장소 **Settings → General → Default branch**를 `main`으로 바꾼다. Pages는 기본 브랜치에서만 배포를 받는다.
+3. 위 표의 설정값 5개를 `.env.pages`에 넣고 `main`에 올린다. 웹사이트에 원래 공개되는 값이라 저장소에 있어도 된다. 비어 있으면 온라인 버튼만 "설정 필요"로 나온다.
 
-끝나면 나오는 `https://프로젝트ID.web.app`이 친구에게 보낼 주소다.
+GitHub Secrets는 필요 없다. **서비스 계정 JSON 키는 쓰지 않는다. 받아 둔 것이 있으면 지우고, 저장소에 넣지 않는다.**
 
-### 자동 배포 (GitHub Actions)
-
-`main`에 합치면 검사를 모두 통과한 뒤 Hosting에 올라간다. PR에서는 검사만 한다. Secrets가 없으면 배포만 건너뛴다. 보안 규칙은 자동으로 올리지 않는다.
-
-1. **서비스 계정 키 만들기**: [Google Cloud 콘솔의 서비스 계정](https://console.cloud.google.com/iam-admin/serviceaccounts)에서 같은 프로젝트를 고르고 **서비스 계정 만들기**를 누른다. 역할은 **Firebase 호스팅 관리자**와 **API 키 뷰어**를 준다. 만든 계정의 **키 → 키 추가 → JSON**으로 파일을 받는다.
-2. GitHub 저장소의 **Settings → Secrets and variables → Actions → New repository secret**에서 아래 6개를 넣는다.
-
-   | 이름 | 값 |
-   |---|---|
-   | `FIREBASE_SERVICE_ACCOUNT` | 받은 JSON 파일의 내용 전체 |
-   | `VITE_FB_API_KEY` | `.env.local`과 같은 값 |
-   | `VITE_FB_AUTH_DOMAIN` | 〃 |
-   | `VITE_FB_DATABASE_URL` | 〃 |
-   | `VITE_FB_PROJECT_ID` | 〃 |
-   | `VITE_FB_APP_ID` | 〃 |
-
-3. 받은 JSON 파일은 지운다. **이 키는 비밀이다. 저장소에 넣거나 남에게 보내지 않는다.**
+보안 규칙은 자동으로 올라가지 않는다. 컴퓨터가 없으면 Firebase 콘솔의 **Realtime Database → 규칙** 탭에 `database.rules.json` 내용을 붙여 넣고 **게시**를 눌러도 된다.
 
 ## 검사
 

@@ -180,7 +180,7 @@ input, select { min-height: 44px; padding: 6px 12px; border: 2px solid var(--lin
 .augcard:hover .take { background: var(--orange); color: #2b1500; }
 @keyframes deal { from { transform: translateY(70px); opacity: 0; } }
 @keyframes reveal { from { transform: rotateY(180deg); } }
-.augmodal footer { display: flex; gap: 10px; } .augmodal .btn.ghost { color: var(--paper); border-color: rgba(255, 248, 234, .5); text-decoration: none; }
+.augmodal footer { display: flex; gap: 10px; } .augmodal .btn.ghost { color: var(--paper); background: rgba(14, 44, 52, .88); border-color: rgba(255, 248, 234, .55); text-decoration: none; }
 .augmodal .mine { color: var(--paper); max-width: 560px; } .augmodal .mine summary { min-height: 44px; display: grid; place-items: center; cursor: pointer; } .augmodal .mine span { color: #cfe3e1; } .augmodal .mine em { color: var(--ink); }
 .peeking .overlay { background: none; pointer-events: none; place-items: end center; padding-bottom: calc(24px + var(--safe-b)); } .peeking .augmodal > :not(footer), .peeking .augmodal footer > :not(.peek) { display: none; }
 .peeking .augmodal .btn.peek { background: var(--orange); color: #2b1500; border-color: var(--orange-d); }
@@ -225,7 +225,7 @@ input, select { min-height: 44px; padding: 6px 12px; border: 2px solid var(--lin
   .dock { width: calc(100vw - 12px); bottom: calc(6px + var(--safe-b)); }
   .ticket { width: 100%; padding: 8px 14px 11px; } .thead h2 { font-size: 20px; }
   .choices { display: grid; grid-template-columns: 1fr 1fr; } .choices[data-n='1'], .choices[data-n='3'] { grid-template-columns: 1fr; } .choices[data-n='4'] { grid-template-columns: 1fr 1fr; } .choice { min-width: 0; } .choice.tall { width: auto; }
-  .lots { flex-wrap: wrap; } .lot { flex: 1 1 30%; min-width: 0; max-width: none; padding: 5px 4px; } .lot strong { font-size: 18px; } .lot small { font-size: 11.5px; } .lots.sell { max-height: 230px; } .lots.sell .lot { flex: 1 1 44%; }
+  .lots { flex-wrap: wrap; } .lot { flex: 1 1 30%; min-width: 0; max-width: none; padding: 5px 4px; } .lot strong { font-size: 18px; } .lot small { font-size: 11.5px; } .lots:has(> :nth-child(4)) .lot { flex-basis: 44%; } .lots.sell { max-height: 230px; } .lots.sell .lot { flex: 1 1 44%; }
   .tilepick p { min-width: 0; flex: 1; font-size: 14px; }
   .ticket.turn { grid-template-columns: 1fr auto; gap: 8px; padding-right: 14px; } .ticket.turn .choices { grid-column: 1 / -1; grid-row: 2; max-width: none; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); } .rollbtn { width: 112px; height: 72px; }
   .banners { top: calc(218px + var(--safe-t)); } .banner.strong { padding: 12px 22px; } .banner.strong b { font-size: 29px; } .dicesum { font-size: 66px; }
@@ -238,3 +238,21 @@ input, select { min-height: 44px; padding: 6px 12px; border: 2px solid var(--lin
   .result { padding: 170px 6px 6px; place-items: end center; } .result .panel { padding: 12px 14px; } .result h2 { font-size: 27px; } .ranks li { padding: 4px 6px; } .ranks li span:last-child { font-size: 12.5px; }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; } }
+
+/* 꾸미기 */
+.wardrobe { position: absolute; inset: 0; z-index: 12; display: grid; grid-template-columns: 1fr min(520px, 48vw); align-items: center; padding: 16px; pointer-events: none; }
+.wardrobe .panel { grid-column: 2; max-height: calc(100vh - 32px); max-height: calc(100dvh - 32px); padding: 14px 18px; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; gap: 10px; }
+.wardrobe h2 { font-size: 24px; } .wardrobe footer { display: flex; justify-content: flex-end; gap: 10px; }
+.wopts { overflow-y: auto; display: grid; gap: 10px; align-content: start; padding: 2px; }
+.wardrobe fieldset { border: 0; margin: 0; padding: 0; min-width: 0; } .wardrobe legend { font-size: 14px; color: var(--ink2); padding: 0 0 5px; } .wardrobe legend b { color: var(--ink); }
+.chipset { display: flex; flex-wrap: wrap; gap: 6px; } .chipset .btn { box-shadow: none; padding: 6px 11px; }
+.swatches { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 6px; } .swatches .btn { min-width: 0; padding: 0; box-shadow: none; border-color: rgba(0, 0, 0, .25); } .swatches .btn[aria-pressed=true] { outline: 3px solid var(--ink); outline-offset: 1px; border-color: #fff; }
+.moves { position: absolute; left: 16px; bottom: 16px; display: flex; flex-wrap: wrap; gap: 6px; max-width: 46vw; } .moves .btn { pointer-events: auto; }
+body[data-dress] .home { visibility: hidden; }
+@media (max-width: 700px) {
+  .wardrobe { display: block; padding: 0; } .wardrobe .panel { position: absolute; left: 6px; right: 6px; bottom: 6px; max-height: 56dvh; padding: 10px 12px; }
+  .seat { gap: 6px; } .seat select { width: 96px; padding: 6px 4px 6px 8px; font-size: 15px; } .seat .btn { padding: 6px 4px; }
+  .swatches { grid-template-columns: repeat(5, minmax(0, 1fr)); } .swatches .btn { min-height: 44px; }
+  .moves { top: 10px; bottom: auto; left: 8px; right: 8px; max-width: none; justify-content: center; } .moves .btn { padding: 4px 9px; font-size: 13px; }
+}
+.face { flex: none; padding: 0; width: 48px; height: 48px; border: 2px solid var(--line); border-radius: 12px; overflow: hidden; background: #f7e2b8; display: block; } button.face:hover { border-color: var(--orange); } .face img { display: block; width: 100%; height: 100%; }

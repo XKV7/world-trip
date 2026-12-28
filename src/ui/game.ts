@@ -7,7 +7,7 @@ import { PLACES, TILE_TOP } from '../view/layout';
 import type { CamMode, Insets } from '../view/camera';
 import type { Stage } from '../view/stage';
 import { BOARD } from '../data/board';
-import { tollOf } from '../engine/calc';
+import { isDark, tollOf } from '../engine/calc';
 import { Director } from './director';
 import { btn, h, won } from './dom';
 import { Hud } from './hud';
@@ -109,6 +109,7 @@ export class GameScreen {
       this.root.append(menuPanel(this.stage, () => { this.applySettings(); speed.textContent = `${settings.speed}배`; auto.setAttribute('aria-pressed', String(settings.autoCam)); }, () => this.leave(), this.session.code));
     }, 'small'));
     addEventListener('resize', this.layout);
+    this.dockWatch.observe(this.hud.dock);
   }
   private markCam(): void { for (const [m, b] of this.camBtns) b.classList.toggle('on', this.stage.rig.mode === m); }
 
@@ -116,11 +117,16 @@ export class GameScreen {
     const w = innerWidth;
     const hgt = innerHeight;
     const phone = w < 700;
+    // 선택 창이 커지면 그만큼 보드를 위로 밀어 가리지 않게 한다
+    const dock = this.hud.dock.firstElementChild?.getBoundingClientRect().height ?? 0;
+    const room = Math.min(hgt * 0.4, dock + 22);
     const i: Insets = phone
       ? { top: 118, bottom: Math.min(300, hgt * 0.34), left: 6, right: 6 }
-      : { top: hgt < 800 ? 70 : 82, bottom: hgt < 800 ? 118 : 150, left: 10, right: 10 };
+      : { top: hgt < 800 ? 70 : 82, bottom: Math.max(hgt < 800 ? 118 : 150, room), left: 10, right: 10 };
     this.stage.rig.setInsets(i);
   };
+
+  private dockWatch = new ResizeObserver(() => { if (!this.dead) this.layout(); });
 
   private select(t: number): void { this.selected = t; this.stage.board.select(t); }
 
@@ -193,7 +199,7 @@ export class GameScreen {
       if (!p.ok) continue;
       const toll = s.owner[t] >= 0 ? tollOf(s, t) : 0;
       // 이름은 보드에 인쇄돼 있으니 금액만. 고른 칸은 이름까지
-      const cost = s.owner[t] >= 0 ? `통행료 ${won(toll)}` : BOARD[t].price ? won(BOARD[t].price) : '';
+      const cost = s.owner[t] >= 0 ? (isDark(s, t) ? '정전' : `통행료 ${won(toll)}`) : BOARD[t].price ? won(BOARD[t].price) : '';
       const text = t === this.selected ? BOARD[t].name + (cost ? `\n${cost}` : '') : cost;
       if (!text) { el.hidden = true; continue; }
       if (el.textContent !== text) { el.textContent = text; el.classList.toggle('owned', s.owner[t] >= 0); }
@@ -204,6 +210,7 @@ export class GameScreen {
   private leave(): void {
     this.dead = true;
     removeEventListener('resize', this.layout);
+    this.dockWatch.disconnect();
     this.stage.tl.instant = false;
     this.stage.tl.flush();
     this.stage.onFrame = () => {};

@@ -10,8 +10,10 @@ interface Job { t: number; ms: number; fn: (k: number) => void; done: () => void
 
 export class Timeline {
   speed = 1;
-  /** true면 모든 연출이 즉시 끝난다 */
-  instant = false;
+  private skip = false;
+  /** true면 모든 연출이 즉시 끝난다. 배속 100 이상(자동 검사용)도 같다 */
+  get instant(): boolean { return this.skip || this.speed >= 100; }
+  set instant(v: boolean) { this.skip = v; }
   private jobs = new Set<Job>();
 
   tween(ms: number, fn: (k: number) => void, e: (t: number) => number = ease.linear): Promise<void> {

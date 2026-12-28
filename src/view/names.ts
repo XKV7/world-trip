@@ -165,8 +165,11 @@ export class Names {
       const z = (a0.z + b0.z) / 2;
       const along = Math.abs((a0.vertical ? r.x : r.z)) > 0.5; // 글자가 안쪽으로 뻗는가
       const len = along ? w : h;
-      const inX = a0.vertical ? Math.sign(x) * (IN_W / 2 - 0.3 - len / 2) : x;
-      const inZ = a0.vertical ? z : Math.sign(z) * (IN_H / 2 - 0.3 - len / 2);
+      // 보는 사람 쪽 변은 앞의 건물에 가리지 않게 더 안쪽으로
+      const near = a0.vertical ? Math.sign(x) * d.x > 0.5 : Math.sign(z) * d.z > 0.5;
+      const gap = near ? 0.95 : 0.3;
+      const inX = a0.vertical ? Math.sign(x) * (IN_W / 2 - gap - len / 2) : x;
+      const inZ = a0.vertical ? z : Math.sign(z) * (IN_H / 2 - gap - len / 2);
       quad(c, inX, 0.02, inZ, w, h);
     });
     const g = new THREE.BufferGeometry();

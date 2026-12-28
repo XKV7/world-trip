@@ -7,11 +7,12 @@ export default defineConfig({
   fullyParallel: true,
   workers: 3,
   reporter: 'list',
-  // GitHub Actions에는 GPU가 없어 화면 하나 뜨는 데도 오래 걸린다
+  // GPU 없는 컴퓨터에서는 화면이 늦게 뜰 수 있다
   expect: { timeout: 20_000 },
   use: {
     baseURL: 'http://localhost:4173',
-    launchOptions: { args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] },
+    // --use-angle=swiftshader를 넣지 않는다. GitHub Actions에서 새로고침할 때마다 16~20초 멈춘다 (측정함).
+    // 넣지 않아도 GPU가 없으면 알아서 소프트웨어로 그린다
   },
   webServer: { command: 'npx vite preview --port 4173 --strictPort --bypass-lock', url: 'http://localhost:4173', reuseExistingServer: true },
 });

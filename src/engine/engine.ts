@@ -1,0 +1,1005 @@
+/**
+ * 순수 규칙 엔진. 턴 흐름은 state.stack(작업 스택)의 맨 위 작업을 하나씩 처리한다.
+ * step()이 true를 돌려주면 사람의 선택을 기다린다는 뜻이고, 그때의 선택지는 legalActions()가 준다.
+ */
+import { AUGS_BY_TIER, type AugId } from '../data/augments';
+import { AUG, BAL, type ModeId } from '../data/balance';
+import { BOARD, CITIES, FUND, JAIL, REGIONS, REGION_TILES, SIZE } from '../data/board';
+import { DISRUPT_IDS, DISRUPTS, NEWS, NEWS_IDS, type DisruptId } from '../data/disrupts';
+import { KEY_BY_ID, KEYS } from '../data/keys';
+import {
+  assets, buildCost, cheapest, clone, coTargets, down, handLimit, hasMonopoly, heldEscape, heldPass, inflation, isDark,
+  landCost, liquidation, maxLevel, maxRounds, passCount, proxyReady, rank, sellGain, takeoverCost, teleportReady,
+  tollOf, valueAt, fourthReady, nudgeReady,
+} from './calc';
+import {
+  cardsOnGain, cardsOnVictim, cashHook, flag, flagAug, fold, passesOnGain, round,
+  type CashHook, type CashHooksCtx,
+} from './hooks';
+import { int, pick, shuffle } from './rng';
+import type {
+  Action, AugWhy, Ev, EvBody, GameState, MoneyWhy, MoveMode, NewsCand, NoticeCode, Party, Player, Task, Throw,
+} from './types';
+
+interface Ctx { s: GameState; ev: Ev[] | null }
+type T<K extends Task['k']> = Extract<Task, { k: K }>;
+
+export interface NewGame { players: number; mode: ModeId; seed: number }
+
+export function newGame(o: NewGame): GameState {
+  const n = o.players;
+  const s: GameState = {
+    v: 1, mode: o.mode, rng: o.seed | 0, round: 0, cur: 0, turns: 0,
+    players: Array.from({ length: n }, (_, i): Player => ({
+      cash: BAL.startCash[n] + BAL.seatBonus * i, pos: 0, alive: true, laps: 0, jailed: false, jailTries: 0,
+      space: false, seized: false, extra: false, augs: [], banned: [], cards: [], held: [], passes: 0,
+      teleportAt: 0, proxyAt: 0, nudgeAt: 0, fourthAt: 0, co: -1, out: 0,
+    })),
+    owner: new Array<number>(SIZE).fill(-1), lvl: new Array<number>(SIZE).fill(0), dark: {}, dev: {},
+    fund: 0, bank: 0, deck: KEYS.map((k) => k.id), used: [], festival: -1, strike: -1, snowRound: -1,
+    cardsUsed: 0, rerolled: false, noExtra: false, stack: [{ k: 'round' }], over: null,
+    stats: { assets: [], topToll: null, income: {} },
+  };
+  for (const p of s.players) s.bank -= p.cash;
+  shuffle(s, s.deck);
+  for (let i = n - 1; i >= 0; i--) s.stack.push(augTask(i, 'setup'));
+  run({ s, ev: null });
+  return s;
+}
+
+const augTask = (seat: number, why: AugWhy): Task => ({ k: 'askAug', seat, why, choices: [], rerolled: false });
+
+// ───────────── 공개 API ─────────────
+
+/** 지금 선택해야 하는 자리. 게임이 끝났으면 -1 */
+export function actor(s: GameState): number {
+  const t = s.stack[s.stack.length - 1];
+  if (s.over || !t) return -1;
+  return 'seat' in t ? t.seat : s.cur;
+}
+
+export const pending = (s: GameState): Task | null => (s.over ? null : (s.stack[s.stack.length - 1] ?? null));
+
+const keyOf = (a: Action): string => {
+  const { th: _th, ...rest } = a as Action & { th?: Throw };
+  return Object.entries(rest).map(([k, v]) => `${k}=${String(v)}`).sort().join('&');
+};
+export const sameAction = (a: Action, b: Action): boolean => keyOf(a) === keyOf(b);
+
+/** 원본 상태는 건드리지 않는다. 허용되지 않은 행동이면 예외. */
+export function apply(state: GameState, action: Action): { state: GameState; events: Ev[] } {
+  if (!legalActions(state).some((a) => sameAction(a, action))) {
+    throw new Error(`허용되지 않은 행동: ${JSON.stringify(action)}`);
+  }
+  const s = clone(state);
+  const ev: Ev[] = [];
+  act({ s, ev }, action);
+  return { state: s, events: ev };
+}
+
+/** AI 모의 실행용. 상태를 직접 바꾸고 이벤트와 검사를 생략한다. */
+export function applyFast(s: GameState, action: Action): void {
+  act({ s, ev: null }, action);
+}
+
+export function legalActions(s: GameState): Action[] {
+  const t = pending(s);
+  if (!t) return [];
+  const p = s.players[actor(s)];
+  switch (t.k) {
+    case 'askTurn': {
+      const r: Action[] = [{ t: 'roll' }];
+      if (p.jailed && heldEscape(p)) r.push({ t: 'escape' });
+      if (s.cardsUsed < fold(p, 'cardsPerTurn', 1, null)) r.push(...cardActions(s));
+      if (teleportReady(s, s.cur)) for (let i = 0; i < SIZE; i++) if (i !== p.pos) r.push({ t: 'teleport', tile: i });
+      return r;
+    }
+    case 'askSpace': {
+      const r: Action[] = [];
+      for (let i = 0; i < SIZE; i++) if (i !== p.pos) r.push({ t: 'go', tile: i });
+      return r;
+    }
+    case 'dice':
+      if (t.phase === 0) return [{ t: 'keep' }, { t: 'reroll' }];
+      if (t.phase === 1) return t.dice.map((_, i) => ({ t: 'drop', i }));
+      if (t.phase === 3) return [{ t: 'runway', on: false }, { t: 'runway', on: true }];
+      return [0, -1, 1].filter((d) => t.dice.reduce((a, b) => a + b, 0) + d >= 1).map((d) => ({ t: 'nudge', d }));
+    case 'askAug': {
+      const r: Action[] = t.choices.map((_, i) => ({ t: 'aug', i }));
+      if (!t.rerolled) r.push({ t: 'augReroll' });
+      return r;
+    }
+    case 'askBuy': {
+      const r: Action[] = [{ t: 'pass' }];
+      const top = BOARD[t.tile].kind === 'city' ? maxLevel(p) : 0;
+      for (let l = 0; l <= top && landCost(p, t.tile) + buildCost(p, t.tile, 0, l) <= p.cash; l++) r.push({ t: 'buy', lvl: l });
+      return r;
+    }
+    case 'askBuild': {
+      const r: Action[] = [{ t: 'pass' }];
+      const from = s.lvl[t.tile];
+      for (let l = from + 1; l <= maxLevel(p) && buildCost(p, t.tile, from, l) <= p.cash; l++) r.push({ t: 'build', lvl: l });
+      return r;
+    }
+    case 'askToll': {
+      const r: Action[] = [{ t: 'toll', how: 'pay' }];
+      if (passCount(p) > 0) r.push({ t: 'toll', how: 'pass' });
+      if (proxyReady(s, s.cur)) r.push({ t: 'toll', how: 'proxy' });
+      return r;
+    }
+    case 'debt': {
+      const r: Action[] = [];
+      for (let i = 0; i < SIZE; i++) if (s.owner[i] === t.seat) r.push({ t: 'sell', tile: i });
+      return r;
+    }
+    case 'askTakeover': return [{ t: 'pass' }, { t: 'takeover' }];
+    case 'askKey': return t.cards.map((_, i) => ({ t: 'key', i }));
+    case 'askDiscard': return DISRUPT_IDS.filter((c) => p.cards.includes(c)).map((card) => ({ t: 'discard', card }));
+    case 'askNews': return t.cands.map((_, i) => ({ t: 'news', i }));
+    case 'askCo': return coTargets(s, t.seat).map((tile) => ({ t: 'co', tile }));
+    default: return [];
+  }
+}
+
+/** 방해 카드별로 고를 수 있는 대상 */
+export function cardTargets(s: GameState, card: DisruptId): Action[] {
+  const me = s.cur;
+  const r: Action[] = [];
+  const foe = (i: number): boolean => i >= 0 && i !== me && s.players[i].alive && !flag(s.players[i], 'immune');
+  if (DISRUPTS[card].aim === 'tile') {
+    for (let i = 1; i < SIZE; i++) if (!s.dev[i]) r.push({ t: 'card', card, tile: i });
+  } else if (DISRUPTS[card].aim === 'player') {
+    s.players.forEach((q, i) => {
+      if (!foe(i)) return;
+      if (card === 'seize' ? !q.seized : card === 'exile' ? !q.jailed : stealable(q) > 0) r.push({ t: 'card', card, seat: i });
+    });
+  } else {
+    for (const i of CITIES) {
+      if (foe(s.owner[i]) && (card === 'typhoon' ? s.lvl[i] > 0 : !isDark(s, i))) r.push({ t: 'card', card, tile: i });
+    }
+  }
+  return r;
+}
+const cardActions = (s: GameState): Action[] => {
+  const hand = s.players[s.cur].cards;
+  return DISRUPT_IDS.flatMap((c) => (hand.includes(c) ? cardTargets(s, c) : []));
+};
+export const stealable = (q: Player): number => Math.min(BAL.pickMax, down(q.cash * BAL.pickRate));
+
+// ───────────── 기본 동작 ─────────────
+
+function emit(c: Ctx, body: EvBody): void {
+  if (c.ev) c.ev.push({ ...body, view: clone(c.s) } as Ev);
+}
+const notice = (c: Ctx, seat: number, code: NoticeCode, tile = -1): void => emit(c, { e: 'notice', seat, code, tile });
+
+function add(s: GameState, who: Party, v: number): void {
+  if (who === 'bank') s.bank += v;
+  else if (who === 'fund') s.fund += v;
+  else s.players[who].cash += v;
+}
+
+function pay(c: Ctx, from: Party, to: Party, amount: number, why: MoneyWhy, tile = -1): void {
+  if (amount <= 0) return;
+  add(c.s, from, -amount);
+  add(c.s, to, amount);
+  emit(c, { e: 'money', from, to, amount, why, tile });
+}
+
+function fire<H extends CashHook>(c: Ctx, seat: number, hook: H, ctx: CashHooksCtx<H>, tile = -1): void {
+  cashHook(c.s.players[seat], hook, ctx, (amount, why, id) => {
+    emit(c, { e: 'augUse', seat, id, tile });
+    pay(c, 'bank', seat, amount, why, tile);
+  });
+}
+
+function setLevel(c: Ctx, seat: number, tile: number, to: number, why: 'build' | 'auto' | 'typhoon' | 'quake'): void {
+  const from = c.s.lvl[tile];
+  c.s.lvl[tile] = to;
+  emit(c, { e: 'level', seat, tile, from, to, why });
+}
+
+function setOwner(c: Ctx, tile: number, seat: number): void {
+  const s = c.s;
+  const r = BOARD[tile].region;
+  const before = seat >= 0 && r >= 0 && hasMonopoly(s, r, seat);
+  s.owner[tile] = seat;
+  s.players.forEach((p, i) => {
+    if (p.co === tile) {
+      p.co = -1;
+      emit(c, { e: 'co', seat: i, tile, end: true });
+    }
+  });
+  if (seat >= 0 && r >= 0 && !before && hasMonopoly(s, r, seat)) emit(c, { e: 'monopoly', seat, region: r });
+}
+
+function giveCard(c: Ctx, seat: number): void {
+  const p = c.s.players[seat];
+  const card = pick(c.s, DISRUPT_IDS);
+  p.cards.push(card);
+  emit(c, { e: 'cardGet', seat, card });
+  if (p.cards.length > handLimit(p)) c.s.stack.push({ k: 'askDiscard', seat });
+}
+
+/** 상대의 방해에 당했을 때 */
+function victim(c: Ctx, seat: number): void {
+  fire(c, seat, 'victim', null);
+  for (let i = cardsOnVictim(c.s.players[seat]); i > 0; i--) giveCard(c, seat);
+}
+
+function sendJail(c: Ctx, seat: number): void {
+  const p = c.s.players[seat];
+  p.space = false;
+  p.extra = false;
+  if (p.pos !== JAIL) {
+    const from = p.pos;
+    p.pos = JAIL;
+    emit(c, { e: 'move', seat, from, path: [JAIL], mode: 'jail' });
+  }
+  if (flag(p, 'noJail')) {
+    emit(c, { e: 'free', seat, how: 'aug' });
+    return;
+  }
+  p.jailed = true;
+  p.jailTries = 0;
+  emit(c, { e: 'jail', seat });
+}
+
+function collectFund(c: Ctx, seat: number): void {
+  const base = c.s.fund;
+  if (base <= 0) {
+    notice(c, seat, 'fundEmpty', FUND);
+    return;
+  }
+  const bonus = round(fold(c.s.players[seat], 'fundGain', base, null)) - base;
+  pay(c, 'fund', seat, base, 'fund', FUND);
+  pay(c, 'bank', seat, bonus, 'fundBonus', FUND);
+}
+
+/** 출발 통과. 증강 선택은 이동이 끝난 뒤 처리되도록 스택에 올린다. */
+function passStart(c: Ctx, exact: boolean): void {
+  const s = c.s;
+  const seat = s.cur;
+  const p = s.players[seat];
+  p.laps++;
+  emit(c, { e: 'pass', seat, exact });
+  pay(c, 'bank', seat, round(fold(p, 'salary', BAL.salary, exact)), 'salary', 0);
+  fire(c, seat, 'passStart', null, 0);
+  if (flag(p, 'autobuild')) autoBuild(c, seat);
+  if (flag(p, 'nonstop') && !s.noExtra) {
+    p.extra = true;
+    emit(c, { e: 'extra', seat, why: 'nonstop' });
+  }
+  s.stack.push(augTask(seat, 'pass'));
+}
+
+function autoBuild(c: Ctx, seat: number): void {
+  const s = c.s;
+  const top = maxLevel(s.players[seat]);
+  let best = -1;
+  let gain = 0;
+  for (const t of CITIES) {
+    if (s.owner[t] !== seat || s.lvl[t] >= top) continue;
+    const g = BOARD[t].price * (BAL.toll[s.lvl[t] + 1] - BAL.toll[s.lvl[t]]);
+    if (g > gain) { gain = g; best = t; }
+  }
+  if (best < 0) notice(c, seat, 'autobuildNone');
+  else {
+    emit(c, { e: 'augUse', seat, id: flagAug('autobuild'), tile: best });
+    setLevel(c, seat, best, s.lvl[best] + 1, 'auto');
+  }
+}
+
+function gainAug(c: Ctx, seat: number, id: AugId): void {
+  const p = c.s.players[seat];
+  p.augs.push(id);
+  emit(c, { e: 'augGet', seat, id });
+  cashHook(p, 'gain', null, (amount, why, from) => { if (from === id) pay(c, 'bank', seat, amount, why); });
+  p.passes += passesOnGain(id);
+  for (let i = cardsOnGain(id); i > 0; i--) giveCard(c, seat);
+  if (id === flagAug('coown')) {
+    p.co = -2;
+    if (coTargets(c.s, seat).length) c.s.stack.push({ k: 'askCo', seat });
+    else notice(c, seat, 'coWait');
+  }
+}
+
+function rollChoices(s: GameState, seat: number, why: AugWhy, not: readonly AugId[]): AugId[] {
+  const p = s.players[seat];
+  const row = BAL.tiers[why === 'setup' ? 0 : Math.min(p.laps, 3)];
+  const n = why === 'pass' ? fold(p, 'passChoices', BAL.augChoices, null) : BAL.augChoices;
+  const out: AugId[] = [];
+  for (let i = 0; i < n; i++) {
+    const r = int(s, 100);
+    const tier = r < row[0] ? 0 : r < row[0] + row[1] ? 1 : 2;
+    for (const t of [tier, (tier + 1) % 3, (tier + 2) % 3]) {
+      if (t !== tier && row[t] === 0) continue;
+      const pool = AUGS_BY_TIER[t].filter((a) =>
+        !p.augs.includes(a) && !p.banned.includes(a) && !out.includes(a) && !not.includes(a));
+      if (pool.length) { out.push(pick(s, pool)); break; }
+    }
+  }
+  return out;
+}
+
+function draw(s: GameState): string {
+  if (!s.deck.length) {
+    s.deck = shuffle(s, s.used);
+    s.used = [];
+  }
+  return s.deck.pop()!;
+}
+
+function sellStep(c: Ctx, seat: number, tile: number): void {
+  const s = c.s;
+  const from = s.lvl[tile];
+  const gain = sellGain(s.players[seat], tile, from);
+  if (from > 0) s.lvl[tile] = from - 1;
+  else setOwner(c, tile, -1);
+  add(s, 'bank', -gain);
+  add(s, seat, gain);
+  emit(c, { e: 'sell', seat, tile, from, to: from - 1, gain });
+}
+
+/** 낼 수 없는 빚. 부활 증강이 있으면 현금만 주고 살아난다. */
+function goBroke(c: Ctx, seat: number, to: Party): void {
+  const s = c.s;
+  const p = s.players[seat];
+  if (flag(p, 'revive')) {
+    const paid = p.cash;
+    pay(c, seat, to, paid, 'bankrupt');
+    p.augs = p.augs.filter((a) => a !== flagAug('revive'));
+    p.banned.push(flagAug('revive'));
+    emit(c, { e: 'revive', seat });
+    pay(c, 'bank', seat, AUG.revive, 'revive');
+    const below = s.stack[s.stack.length - 1];
+    if (below?.k === 'tollPaid') below.amount = paid;
+    return;
+  }
+  const v = liquidation(s, seat);
+  for (let t = 0; t < SIZE; t++) {
+    if (s.owner[t] !== seat) continue;
+    s.lvl[t] = 0;
+    setOwner(c, t, -1);
+  }
+  pay(c, 'bank', seat, v, 'sell');
+  pay(c, seat, to, p.cash, 'bankrupt');
+  for (const k of Object.keys(s.dev)) if (s.dev[k].seat === seat) delete s.dev[k];
+  s.used.push(...p.held);
+  Object.assign(p, {
+    alive: false, jailed: false, space: false, seized: false, extra: false, held: [], cards: [], passes: 0, co: -1,
+    out: 1 + s.players.filter((q) => !q.alive).length,
+  });
+  emit(c, { e: 'bankrupt', seat, to });
+  if (s.players.filter((q) => q.alive).length <= 1) finish(c);
+  else if (seat === s.cur) s.stack = [{ k: 'endTurn' }];
+}
+
+function finish(c: Ctx): void {
+  const s = c.s;
+  s.stats.assets.push(s.players.map((p, i) => (p.alive ? assets(s, i) : 0)));
+  s.stack = [];
+  s.over = rank(s);
+  emit(c, { e: 'over', ...s.over });
+}
+
+// ───────────── 작업 스택 ─────────────
+
+function run(c: Ctx): void {
+  for (let guard = 0; guard < 2000; guard++) {
+    if (c.s.over) return;
+    const t = c.s.stack[c.s.stack.length - 1];
+    if (!t) throw new Error('작업 스택이 비었다');
+    if (step(c, t)) return;
+  }
+  throw new Error('작업 스택이 끝나지 않는다');
+}
+
+/** 맨 위 작업을 처리한다. 선택을 기다려야 하면 true */
+function step(c: Ctx, t: Task): boolean {
+  const s = c.s;
+  const p = s.players[s.cur];
+  switch (t.k) {
+    case 'askTurn': case 'askSpace': case 'askBuy': case 'askBuild': case 'askKey': case 'askNews':
+      return true;
+    case 'round': s.stack.pop(); startRound(c); return false;
+    case 'turn': {
+      s.stack.pop();
+      s.cur = t.seat;
+      s.turns++;
+      s.cardsUsed = 0;
+      s.rerolled = false;
+      s.noExtra = false;
+      s.players[t.seat].extra = false;
+      emit(c, { e: 'turn', seat: t.seat, extra: t.extra });
+      s.stack.push({ k: 'go', extra: t.extra });
+      s.players.forEach((q, i) => {
+        if (i !== t.seat && q.alive && q.co === -2 && coTargets(s, i).length) s.stack.push({ k: 'askCo', seat: i });
+      });
+      return false;
+    }
+    case 'go':
+      s.stack.pop();
+      s.stack.push({ k: 'endTurn' });
+      if (p.space) {
+        p.space = false;
+        s.noExtra = true;
+        s.stack.push({ k: 'askSpace' });
+      } else s.stack.push({ k: 'askTurn' });
+      return false;
+    case 'endTurn': {
+      s.stack.pop();
+      p.seized = false;
+      if (p.alive && p.extra) {
+        s.stack.push({ k: 'turn', seat: s.cur, extra: true });
+        return false;
+      }
+      const nextSeat = s.players.findIndex((q, i) => i > s.cur && q.alive);
+      s.stack.push(nextSeat < 0 ? { k: 'round' } : { k: 'turn', seat: nextSeat, extra: false });
+      return false;
+    }
+    case 'dice': return stepDice(c, t);
+    case 'move': s.stack.pop(); doMove(c, t.steps, t.mode); return false;
+    case 'arrive': s.stack.pop(); arrive(c); return false;
+    case 'askAug': {
+      const q = s.players[t.seat];
+      if (q.alive && q.augs.length < BAL.maxAugs) {
+        if (t.choices.length) return true;
+        t.choices = rollChoices(s, t.seat, t.why, []);
+        if (t.choices.length) return true;
+      }
+      s.stack.pop();
+      if (q.alive) pay(c, 'bank', t.seat, BAL.augFullCash, 'augFull');
+      return false;
+    }
+    case 'askToll': {
+      if (t.amount <= 0) {
+        s.stack.pop();
+        emit(c, {
+          e: 'toll', seat: s.cur, owner: s.owner[t.tile], tile: t.tile, amount: 0, how: isDark(s, t.tile) ? 'dark' : 'strike',
+        });
+        return false;
+      }
+      if (passCount(p) > 0 || proxyReady(s, s.cur)) return true;
+      payToll(c, t, 'pay');
+      return false;
+    }
+    case 'debt': {
+      const q = s.players[t.seat];
+      if (!q.alive) { s.stack.pop(); return false; }
+      if (q.cash >= t.amount) {
+        s.stack.pop();
+        pay(c, t.seat, t.to, t.amount, t.why, t.tile);
+        return false;
+      }
+      if (q.cash + liquidation(s, t.seat) < t.amount) {
+        s.stack.pop();
+        goBroke(c, t.seat, t.to);
+        return false;
+      }
+      if (t.seat === s.cur) return true;
+      sellStep(c, t.seat, cheapest(s, t.seat));
+      return false;
+    }
+    case 'tollPaid': {
+      s.stack.pop();
+      if (t.amount <= 0) return false;
+      const owner = s.owner[t.tile];
+      if (t.paid) fire(c, s.cur, 'tollPaid', t.amount, t.tile);
+      s.players.forEach((q, i) => {
+        if (!q.alive || q.co !== t.tile) return;
+        emit(c, { e: 'augUse', seat: i, id: flagAug('coown'), tile: t.tile });
+        pay(c, 'bank', i, round(t.amount * AUG.coRate), 'coown', t.tile);
+      });
+      const key = `${owner}:${t.tile}`;
+      s.stats.income[key] = (s.stats.income[key] ?? 0) + t.amount;
+      if (!s.stats.topToll || t.amount > s.stats.topToll.amount) {
+        s.stats.topToll = { amount: t.amount, tile: t.tile, owner, payer: s.cur };
+      }
+      return false;
+    }
+    case 'askTakeover': {
+      const owner = s.owner[t.tile];
+      const why: NoticeCode | null =
+        owner < 0 || owner === s.cur ? 'noTakeover'
+          : BOARD[t.tile].kind !== 'city' ? 'transportNoTakeover'
+            : s.lvl[t.tile] > BAL.takeoverMaxLevel ? 'noTakeover'
+              : flag(s.players[owner], 'noTakeover') ? 'fortress'
+                : takeoverCost(s, s.cur, t.tile) > p.cash ? 'takeoverCash' : null;
+      if (!why) return true;
+      s.stack.pop();
+      notice(c, s.cur, why, t.tile);
+      return false;
+    }
+    case 'keyDo': s.stack.pop(); doKey(c, t.card); return false;
+    case 'askDiscard': {
+      const q = s.players[t.seat];
+      if (q.alive && q.cards.length > handLimit(q)) return true;
+      s.stack.pop();
+      return false;
+    }
+    case 'askCo': {
+      const q = s.players[t.seat];
+      if (q.alive && q.co === -2 && coTargets(s, t.seat).length) return true;
+      s.stack.pop();
+      return false;
+    }
+  }
+}
+
+function startRound(c: Ctx): void {
+  const s = c.s;
+  if (s.round > 0) {
+    if (s.round >= maxRounds(s)) { finish(c); return; }
+    s.stats.assets.push(s.players.map((p, i) => (p.alive ? assets(s, i) : 0)));
+  }
+  s.round++;
+  s.cur = s.players.findIndex((p) => p.alive);
+  for (const k of Object.keys(s.dark)) if (!isDark(s, +k)) delete s.dark[k];
+  emit(c, { e: 'round', round: s.round, inflation: inflation(s.round) });
+  s.stack.push({ k: 'turn', seat: s.cur, extra: false });
+  if (s.round % BAL.newsEvery !== 0) return;
+  s.festival = -1;
+  s.strike = -1;
+  let editor = -1;
+  s.players.forEach((p, i) => {
+    if (!p.alive || !flag(p, 'editor')) return;
+    if (editor < 0 || assets(s, i) < assets(s, editor)) editor = i;
+  });
+  const ids = shuffle(s, NEWS_IDS.slice());
+  const cands = ids.slice(0, editor < 0 ? 1 : 2).map((id): NewsCand => ({ id, region: NEWS[id].regional ? newsRegion(s, id === 'quake') : -1 }));
+  if (editor < 0) doNews(c, cands[0]);
+  else s.stack.push({ k: 'askNews', seat: editor, cands });
+}
+
+/** 헛소식이 되지 않도록 주인(지진은 건물)이 있는 지역을 먼저 고른다. */
+function newsRegion(s: GameState, needBuilding: boolean): number {
+  const all = REGIONS.map((_, i) => i);
+  const live = all.filter((r) => REGION_TILES[r].some((t) => (needBuilding ? s.lvl[t] > 0 : s.owner[t] >= 0)));
+  return pick(s, live.length ? live : all);
+}
+
+function doNews(c: Ctx, n: NewsCand): void {
+  const s = c.s;
+  if (n.id === 'festival') s.festival = n.region;
+  if (n.id === 'strike') s.strike = n.region;
+  if (n.id === 'snow') s.snowRound = s.round;
+  emit(c, { e: 'news', id: n.id, region: n.region });
+  if (n.id === 'quake') {
+    const hit = REGION_TILES[n.region].filter((t) => s.lvl[t] > 0);
+    if (!hit.length) notice(c, -1, 'newsNoTarget');
+    for (const t of hit) setLevel(c, s.owner[t], t, s.lvl[t] - 1, 'quake');
+  }
+  if (n.id === 'aid') {
+    let low = -1;
+    s.players.forEach((p, i) => {
+      if (!p.alive) return;
+      const d = low < 0 ? -1 : assets(s, i) - assets(s, low) || p.cash - s.players[low].cash;
+      if (d < 0) low = i;
+    });
+    pay(c, 'bank', low, BAL.aid, 'aid');
+  }
+}
+
+// ───────────── 주사위와 이동 ─────────────
+
+const isSingle = (s: GameState): boolean => s.players[s.cur].seized || s.snowRound === s.round;
+export const diceCount = (s: GameState): number => (isSingle(s) ? 1 : fourthReady(s, s.players[s.cur]) ? 4 : 3);
+
+export function matchOf(dice: readonly number[]): number {
+  let m = 0;
+  for (const d of dice) m = Math.max(m, dice.filter((x) => x === d).length);
+  return m;
+}
+
+function rollDice(c: Ctx, th: Throw | undefined, again: boolean, n: number): number[] {
+  const s = c.s;
+  const dice = Array.from({ length: n }, () => 1 + int(s, 6));
+  emit(c, { e: 'dice', seat: s.cur, dice, th: th ?? [0.5, 0, s.turns], again });
+  return dice;
+}
+
+function stepDice(c: Ctx, t: T<'dice'>): boolean {
+  const s = c.s;
+  const p = s.players[s.cur];
+  const match = t.single ? 1 : matchOf(t.dice);
+  switch (t.phase) {
+    case 0:
+      if (flag(p, 'reroll') && !s.rerolled) return true;
+      break;
+    case 1:
+      if (t.dice.length > 3) return true;
+      break;
+    case 2:
+      if (t.wasJailed) {
+        if (match >= 2) freeFromJail(c, 'match');
+        else if (++p.jailTries >= BAL.jailTries) freeFromJail(c, 'tries');
+        else { settleDice(c, t, match, false); return false; }
+      }
+      break;
+    case 3:
+      if (flag(p, 'runway') && !t.single && match >= 2) return true;
+      break;
+    case 4:
+      if (nudgeReady(s, p)) return true;
+      break;
+    default:
+      settleDice(c, t, match, true);
+      return false;
+  }
+  t.phase++;
+  return false;
+}
+
+function freeFromJail(c: Ctx, how: 'match' | 'tries' | 'card'): void {
+  const p = c.s.players[c.s.cur];
+  p.jailed = false;
+  p.jailTries = 0;
+  emit(c, { e: 'free', seat: c.s.cur, how });
+}
+
+function settleDice(c: Ctx, t: T<'dice'>, match: number, moves: boolean): void {
+  const s = c.s;
+  const seat = s.cur;
+  const sum = t.dice.reduce((a, b) => a + b, 0) + t.nudge;
+  const steps = moves ? sum + (t.run ? AUG.runway : 0) : 0;
+  s.stack.pop();
+  emit(c, { e: 'diceDone', seat, dice: t.dice, sum, steps, match, moves });
+  fire(c, seat, 'dice', { sum, match, single: t.single });
+  if (!moves) return;
+  if (BAL.extraTurnMatch > 0 && match >= BAL.extraTurnMatch && !t.single && !t.wasJailed && !s.noExtra) {
+    s.players[seat].extra = true;
+    emit(c, { e: 'extra', seat, why: 'match' });
+  }
+  s.stack.push({ k: 'arrive' }, { k: 'move', steps, mode: 'walk' });
+}
+
+function doMove(c: Ctx, steps: number, mode: MoveMode): void {
+  const s = c.s;
+  const seat = s.cur;
+  const p = s.players[seat];
+  let from = p.pos;
+  if (mode === 'tour') {
+    emit(c, { e: 'move', seat, from, path: [from], mode });
+    passStart(c, false);
+    collectFund(c, seat);
+    return;
+  }
+  if (mode === 'fly') {
+    const to = (from + steps) % SIZE;
+    p.pos = to;
+    emit(c, { e: 'move', seat, from, path: [to], mode });
+    if (from + steps >= SIZE) passStart(c, to === 0);
+    return;
+  }
+  const dir = mode === 'back' ? -1 : 1;
+  let path: number[] = [];
+  const flush = (): void => {
+    if (path.length) emit(c, { e: 'move', seat, from, path, mode });
+    from = p.pos;
+    path = [];
+  };
+  for (let i = 1; i <= steps; i++) {
+    p.pos = (p.pos + dir + SIZE) % SIZE;
+    path.push(p.pos);
+    if (p.pos === 0 && dir > 0) {
+      flush();
+      passStart(c, i === steps);
+    }
+    const d = s.dev[p.pos];
+    if (d?.kind === 'barricade' && d.seat !== seat) {
+      if (flag(p, 'immune')) {
+        if (i < steps) notice(c, seat, 'barricadeImmune', p.pos);
+        continue;
+      }
+      flush();
+      delete s.dev[p.pos];
+      emit(c, { e: 'barricade', seat, owner: d.seat, tile: p.pos });
+      victim(c, seat);
+      return;
+    }
+  }
+  flush();
+}
+
+/** 정확히 칸을 정해 앞으로 이동 */
+function flyTo(s: GameState, tile: number): void {
+  const steps = (tile - s.players[s.cur].pos + SIZE) % SIZE || SIZE;
+  s.stack.push({ k: 'arrive' }, { k: 'move', steps, mode: 'fly' });
+}
+
+// ───────────── 도착 ─────────────
+
+function arrive(c: Ctx): void {
+  const s = c.s;
+  const seat = s.cur;
+  const p = s.players[seat];
+  const tile = p.pos;
+  const d = s.dev[tile];
+  if (d?.kind === 'mine' && d.seat !== seat) {
+    if (flag(p, 'immune')) notice(c, seat, 'mineImmune', tile);
+    else {
+      const mult = fold(s.players[d.seat], 'mineMult', 1, null);
+      const amount = Math.min(BAL.mineMax * mult, down(p.cash * BAL.mineRate * mult));
+      delete s.dev[tile];
+      emit(c, { e: 'mine', seat, owner: d.seat, tile, amount });
+      pay(c, seat, d.seat, amount, 'mine', tile);
+      victim(c, seat);
+    }
+  }
+  switch (BOARD[tile].kind) {
+    case 'start': return;
+    case 'city': case 'transport': arriveLand(c, tile); return;
+    case 'key': {
+      const cards = Array.from({ length: fold(p, 'keyDraw', 1, null) }, () => draw(s));
+      s.stack.push(cards.length > 1 ? { k: 'askKey', cards } : { k: 'keyDo', card: cards[0] });
+      return;
+    }
+    case 'trap': giveCard(c, seat); return;
+    case 'lab': s.stack.push(augTask(seat, 'lab')); return;
+    case 'tax': {
+      if (flag(p, 'taxFree')) { notice(c, seat, 'taxFree', tile); return; }
+      const v = Math.min(BAL.taxMax, round(p.cash * BAL.taxRate));
+      if (v <= 0) notice(c, seat, 'noCash0', tile);
+      pay(c, seat, 'bank', v, 'tax', tile);
+      return;
+    }
+    case 'fee':
+      if (flag(p, 'taxFree')) notice(c, seat, 'taxFree', tile);
+      else s.stack.push({ k: 'debt', seat, to: 'fund', amount: BAL.fundFee, why: 'fee', tile });
+      return;
+    case 'fund': collectFund(c, seat); return;
+    case 'jail': sendJail(c, seat); return;
+    case 'space':
+      p.space = true;
+      if (p.extra) { p.extra = false; notice(c, seat, 'lostExtra', tile); }
+      emit(c, { e: 'space', seat });
+      return;
+  }
+}
+
+function arriveLand(c: Ctx, tile: number): void {
+  const s = c.s;
+  const seat = s.cur;
+  const p = s.players[seat];
+  const owner = s.owner[tile];
+  if (owner < 0) {
+    if (landCost(p, tile) > p.cash) notice(c, seat, 'noCash', tile);
+    else s.stack.push({ k: 'askBuy', tile });
+    return;
+  }
+  if (owner === seat) {
+    if (BOARD[tile].kind !== 'city') return;
+    const l = s.lvl[tile];
+    if (l >= maxLevel(p)) notice(c, seat, 'maxed', tile);
+    else if (buildCost(p, tile, l, l + 1) > p.cash) notice(c, seat, 'noCash', tile);
+    else s.stack.push({ k: 'askBuild', tile });
+    return;
+  }
+  fire(c, owner, 'stepped', null, tile);
+  if (BOARD[tile].kind === 'city') s.stack.push({ k: 'askTakeover', tile });
+  s.stack.push({ k: 'askToll', tile, amount: tollOf(s, tile) });
+}
+
+function payToll(c: Ctx, t: T<'askToll'>, how: 'pay' | 'pass' | 'proxy'): void {
+  const s = c.s;
+  const seat = s.cur;
+  const p = s.players[seat];
+  const owner = s.owner[t.tile];
+  s.stack.pop();
+  emit(c, { e: 'toll', seat, owner, tile: t.tile, amount: t.amount, how });
+  if (how === 'pass') {
+    const h = heldPass(p);
+    if (h) useHeld(c, h);
+    else p.passes--;
+    return;
+  }
+  s.stack.push({ k: 'tollPaid', tile: t.tile, amount: t.amount, paid: how === 'pay' });
+  if (how === 'proxy') {
+    p.proxyAt = s.round + AUG.proxyEvery;
+    pay(c, 'bank', owner, t.amount, 'proxy', t.tile);
+  } else s.stack.push({ k: 'debt', seat, to: owner, amount: t.amount, why: 'toll', tile: t.tile });
+}
+
+function useHeld(c: Ctx, id: string): void {
+  const p = c.s.players[c.s.cur];
+  p.held.splice(p.held.indexOf(id), 1);
+  c.s.used.push(id);
+  emit(c, { e: 'held', seat: c.s.cur, card: id, used: true });
+}
+
+// ───────────── 열쇠 카드 ─────────────
+
+function doKey(c: Ctx, id: string): void {
+  const s = c.s;
+  const seat = s.cur;
+  const p = s.players[seat];
+  const fx = KEY_BY_ID[id].fx;
+  emit(c, { e: 'key', seat, card: id });
+  if (fx.k === 'keepEscape' || fx.k === 'keepPass') {
+    p.held.push(id);
+    emit(c, { e: 'held', seat, card: id, used: false });
+    return;
+  }
+  s.used.push(id);
+  switch (fx.k) {
+    case 'go': flyTo(s, fx.tile); return;
+    case 'jail': sendJail(c, seat); return;
+    case 'back': s.stack.push({ k: 'arrive' }, { k: 'move', steps: fx.steps, mode: 'back' }); return;
+    case 'tour': s.stack.push({ k: 'move', steps: SIZE, mode: 'tour' }); return;
+    case 'gain':
+      pay(c, 'bank', seat, fx.amount, 'keyGain');
+      fire(c, seat, 'keyGain', fx.amount);
+      return;
+    case 'each': {
+      let total = 0;
+      for (let i = s.players.length - 1; i >= 0; i--) {
+        if (i === seat || !s.players[i].alive) continue;
+        total += fx.amount;
+        s.stack.push({ k: 'debt', seat: i, to: seat, amount: fx.amount, why: 'keyGift', tile: -1 });
+      }
+      fire(c, seat, 'keyGain', total);
+      return;
+    }
+    case 'fine': case 'perBuilding': {
+      if (flag(p, 'taxFree')) { notice(c, seat, 'taxFree'); return; }
+      let v = 0;
+      if (fx.k === 'fine') v = fx.amount;
+      else for (const t of CITIES) if (s.owner[t] === seat && s.lvl[t] > 0) v += fx.costs[Math.min(s.lvl[t], 3) - 1];
+      if (v <= 0) { notice(c, seat, 'noBuilding'); return; }
+      s.stack.push(fx.k === 'fine'
+        ? { k: 'debt', seat, to: 'fund', amount: v, why: 'keyFine', tile: -1 }
+        : { k: 'debt', seat, to: 'bank', amount: v, why: 'keyTax', tile: -1 });
+      return;
+    }
+    case 'halfSale': {
+      let best = -1;
+      for (const t of CITIES) if (s.owner[t] === seat && (best < 0 || valueAt(t, s.lvl[t]) > valueAt(best, s.lvl[best]))) best = t;
+      if (best < 0) { notice(c, seat, 'noCityToSell'); return; }
+      const from = s.lvl[best];
+      const gain = down(valueAt(best, from) * fold(p, 'sellRate', BAL.sellRate, null));
+      s.lvl[best] = 0;
+      setOwner(c, best, -1);
+      add(s, 'bank', -gain);
+      add(s, seat, gain);
+      emit(c, { e: 'sell', seat, tile: best, from, to: -1, gain });
+      return;
+    }
+  }
+}
+
+// ───────────── 방해 카드 ─────────────
+
+function useCard(c: Ctx, card: DisruptId, tile: number, target: number): void {
+  const s = c.s;
+  const seat = s.cur;
+  const p = s.players[seat];
+  p.cards.splice(p.cards.indexOf(card), 1);
+  s.cardsUsed++;
+  const hit = tile >= 0 && DISRUPTS[card].aim !== 'tile' ? s.owner[tile] : target;
+  if (card === 'mine' || card === 'barricade') s.dev[tile] = { kind: card, seat };
+  if (card === 'blackout') s.dark[tile] = { until: s.round + BAL.blackoutRounds, seat };
+  if (card === 'seize') s.players[hit].seized = true;
+  emit(c, { e: 'card', seat, card, tile, target: hit });
+  if (card === 'typhoon') setLevel(c, hit, tile, s.lvl[tile] - 1, 'typhoon');
+  if (card === 'exile') sendJail(c, hit);
+  if (card === 'pickpocket') pay(c, hit, seat, stealable(s.players[hit]), 'steal');
+  if (hit >= 0) victim(c, hit);
+}
+
+// ───────────── 행동 처리 ─────────────
+
+function act(c: Ctx, a: Action): void {
+  const s = c.s;
+  const t = s.stack[s.stack.length - 1];
+  const p = s.players[s.cur];
+  switch (a.t) {
+    case 'roll':
+      s.stack.pop();
+      s.stack.push({
+        k: 'dice', phase: 0, dice: rollDice(c, a.th, false, diceCount(s)), single: isSingle(s), nudge: 0, run: false, wasJailed: p.jailed,
+      });
+      break;
+    case 'escape':
+      useHeld(c, heldEscape(p)!);
+      freeFromJail(c, 'card');
+      break;
+    case 'teleport':
+      s.stack.pop();
+      p.teleportAt = s.round + AUG.teleportEvery;
+      emit(c, { e: 'augUse', seat: s.cur, id: flagAug('teleport'), tile: a.tile });
+      flyTo(s, a.tile);
+      break;
+    case 'go': s.stack.pop(); flyTo(s, a.tile); break;
+    case 'card': useCard(c, a.card, a.tile ?? -1, a.seat ?? -1); break;
+    case 'keep': (t as T<'dice'>).phase = 1; break;
+    case 'reroll':
+      s.rerolled = true;
+      (t as T<'dice'>).dice = rollDice(c, a.th, true, (t as T<'dice'>).dice.length);
+      break;
+    case 'drop':
+      (t as T<'dice'>).dice.splice(a.i, 1);
+      p.fourthAt = s.round + AUG.fourthEvery;
+      break;
+    case 'runway': Object.assign(t, { run: a.on, phase: 4 }); break;
+    case 'nudge':
+      Object.assign(t, { nudge: a.d, phase: 5 });
+      if (a.d !== 0) p.nudgeAt = s.round + AUG.nudgeEvery;
+      break;
+    case 'aug': {
+      const k = t as T<'askAug'>;
+      s.stack.pop();
+      gainAug(c, k.seat, k.choices[a.i]);
+      break;
+    }
+    case 'augReroll': {
+      const k = t as T<'askAug'>;
+      k.choices = rollChoices(s, k.seat, k.why, k.choices);
+      k.rerolled = true;
+      break;
+    }
+    case 'pass': s.stack.pop(); break;
+    case 'buy': {
+      const { tile } = t as T<'askBuy'>;
+      s.stack.pop();
+      const land = landCost(p, tile);
+      const build = buildCost(p, tile, 0, a.lvl);
+      pay(c, s.cur, 'bank', land, 'buy', tile);
+      emit(c, { e: 'buy', seat: s.cur, tile, cost: land });
+      setOwner(c, tile, s.cur);
+      if (a.lvl > 0) {
+        pay(c, s.cur, 'bank', build, 'build', tile);
+        setLevel(c, s.cur, tile, a.lvl, 'build');
+      }
+      break;
+    }
+    case 'build': {
+      const { tile } = t as T<'askBuild'>;
+      s.stack.pop();
+      pay(c, s.cur, 'bank', buildCost(p, tile, s.lvl[tile], a.lvl), 'build', tile);
+      setLevel(c, s.cur, tile, a.lvl, 'build');
+      break;
+    }
+    case 'toll': payToll(c, t as T<'askToll'>, a.how); break;
+    case 'sell': sellStep(c, s.cur, a.tile); break;
+    case 'takeover': {
+      const { tile } = t as T<'askTakeover'>;
+      const owner = s.owner[tile];
+      const cost = takeoverCost(s, s.cur, tile);
+      s.stack.pop();
+      pay(c, s.cur, owner, cost, 'takeover', tile);
+      fire(c, owner, 'takenOver', cost, tile);
+      setOwner(c, tile, s.cur);
+      emit(c, { e: 'takeover', seat: s.cur, from: owner, tile, cost });
+      break;
+    }
+    case 'key': {
+      const { cards } = t as T<'askKey'>;
+      s.stack.pop();
+      cards.forEach((id, i) => { if (i !== a.i) s.used.push(id); });
+      s.stack.push({ k: 'keyDo', card: cards[a.i] });
+      break;
+    }
+    case 'discard': {
+      const { seat } = t as T<'askDiscard'>;
+      const q = s.players[seat];
+      q.cards.splice(q.cards.indexOf(a.card), 1);
+      emit(c, { e: 'cardDrop', seat, card: a.card });
+      break;
+    }
+    case 'news': {
+      const { cands } = t as T<'askNews'>;
+      s.stack.pop();
+      doNews(c, cands[a.i]);
+      break;
+    }
+    case 'co': {
+      const { seat } = t as T<'askCo'>;
+      s.stack.pop();
+      s.players[seat].co = a.tile;
+      emit(c, { e: 'co', seat, tile: a.tile, end: false });
+      break;
+    }
+  }
+  run(c);
+}

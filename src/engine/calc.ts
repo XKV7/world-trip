@@ -1,0 +1,153 @@
+/** 상태를 바꾸지 않는 계산. 화면 미리보기와 AI도 이 함수들만 쓴다. */
+import { BAL, MODES } from '../data/balance';
+import { BOARD, CITIES, SIZE } from '../data/board';
+import { flag, fold, heldInRegion, round } from './hooks';
+import type { GameState, Player } from './types';
+
+export const clone = (s: GameState): GameState => ({
+  ...s,
+  players: s.players.map((p) => ({
+    ...p, augs: p.augs.slice(), banned: p.banned.slice(), cards: p.cards.slice(), held: p.held.slice(),
+  })),
+  owner: s.owner.slice(),
+  lvl: s.lvl.slice(),
+  dark: { ...s.dark },
+  dev: { ...s.dev },
+  deck: s.deck.slice(),
+  used: s.used.slice(),
+  stack: s.stack.map(cloneTask),
+  stats: { ...s.stats, assets: s.stats.assets.slice(), income: { ...s.stats.income } },
+});
+
+function cloneTask<T extends GameState['stack'][number]>(t: T): T {
+  const c = { ...t };
+  if (c.k === 'dice') c.dice = c.dice.slice();
+  else if (c.k === 'askAug') c.choices = c.choices.slice();
+  else if (c.k === 'askKey') c.cards = c.cards.slice();
+  else if (c.k === 'askNews') c.cands = c.cands.slice();
+  return c;
+}
+
+/** 내림. 0.12 × 25 같은 이진 소수 오차만 보정한다. */
+export const down = (x: number): number => Math.floor(x + 1e-9);
+
+/** 할인 없는 단계별 가치 [칸][단계] */
+export const STEP_VALUE: readonly (readonly number[])[] = BOARD.map((t) =>
+  BAL.build.map((m, l) => (l === 0 ? t.price : t.kind === 'city' ? round(t.price * m) : 0)));
+const VALUE = STEP_VALUE.map((steps) => steps.map((_, l) => steps.slice(0, l + 1).reduce((a, b) => a + b, 0)));
+/** 도시 가치 = 땅값 + 건설비 합 */
+export const valueAt = (tile: number, lvl: number): number => VALUE[tile][lvl];
+
+export const maxRounds = (s: GameState): number => MODES[s.mode].rounds;
+
+export function inflation(r: number): number {
+  let m = 1;
+  if (r >= BAL.inflationFrom) m += BAL.inflationStep * (Math.floor((r - BAL.inflationFrom) / BAL.inflationEvery) + 1);
+  for (let i = BAL.lateAfter; i < r; i++) m *= BAL.lateGrow; // Math.pow는 브라우저마다 끝자리가 다를 수 있다
+  return m;
+}
+
+export function isDark(s: GameState, tile: number): boolean {
+  const d = s.dark[tile];
+  return d !== undefined && (s.round < d.until || (s.round === d.until && s.cur < d.seat));
+}
+
+export function hasMonopoly(s: GameState, region: number, seat: number, assume = -1): boolean {
+  return heldInRegion(s, region, seat, assume) >= fold(s.players[seat], 'monopolyNeed', BAL.monopolyNeed, null);
+}
+
+/** 통행료. owner와 lvl을 주면 "그렇게 된다면"의 값을 돌려준다. */
+export function tollOf(s: GameState, tile: number, owner = s.owner[tile], lvl = s.lvl[tile]): number {
+  if (owner < 0) return 0;
+  const t = BOARD[tile];
+  const p = s.players[owner];
+  let v: number;
+  if (t.kind === 'transport') {
+    let n = s.owner[tile] === owner ? 0 : 1;
+    for (let i = 0; i < SIZE; i++) if (s.owner[i] === owner && BOARD[i].kind === 'transport') n++;
+    v = fold(p, 'transportToll', BAL.transportToll[n], null);
+  } else {
+    if (isDark(s, tile) || s.strike === t.region) return 0;
+    v = round(t.price * BAL.toll[lvl]);
+    const held = heldInRegion(s, t.region, owner, tile);
+    const monopoly = held >= fold(p, 'monopolyNeed', BAL.monopolyNeed, null);
+    if (monopoly) v *= BAL.monopoly;
+    v = fold(p, 'cityToll', v, { s, tile, owner, monopoly, held });
+    if (s.festival === t.region) v *= BAL.festival;
+  }
+  return round(v * inflation(s.round));
+}
+
+export const landCost = (p: Player, tile: number): number =>
+  BOARD[tile].kind === 'city' ? round(fold(p, 'landCost', BOARD[tile].price, BOARD[tile].price)) : BOARD[tile].price;
+
+/** from 단계에서 to 단계까지 올리는 비용 */
+export function buildCost(p: Player, tile: number, from: number, to: number): number {
+  let c = 0;
+  for (let l = from + 1; l <= to; l++) c += round(fold(p, 'buildCost', BOARD[tile].price * BAL.build[l], null));
+  return c;
+}
+
+export const maxLevel = (p: Player): number => fold(p, 'maxLevel', 3, null);
+export const handLimit = (p: Player): number => fold(p, 'hand', BAL.hand, null);
+export const takeoverCost = (s: GameState, buyer: number, tile: number): number =>
+  round(valueAt(tile, s.lvl[tile]) * fold(s.players[buyer], 'takeoverRate', BAL.takeover, null));
+
+export const sellGain = (p: Player, tile: number, lvl: number): number =>
+  down(STEP_VALUE[tile][lvl] * fold(p, 'sellRate', BAL.sellRate, null));
+
+export function liquidation(s: GameState, seat: number): number {
+  let v = 0;
+  for (let t = 0; t < SIZE; t++) {
+    if (s.owner[t] !== seat) continue;
+    for (let l = 0; l <= s.lvl[t]; l++) v += sellGain(s.players[seat], t, l);
+  }
+  return v;
+}
+
+export function assets(s: GameState, seat: number): number {
+  let v = s.players[seat].cash;
+  for (let t = 0; t < SIZE; t++) if (s.owner[t] === seat) v += VALUE[t][s.lvl[t]];
+  return v;
+}
+
+/** 가치가 가장 낮은 소유 칸 (자동 매각 순서) */
+export function cheapest(s: GameState, seat: number): number {
+  let best = -1;
+  for (let t = 0; t < SIZE; t++) {
+    if (s.owner[t] === seat && (best < 0 || VALUE[t][s.lvl[t]] < VALUE[best][s.lvl[best]])) best = t;
+  }
+  return best;
+}
+
+export const owned = (s: GameState, seat: number): number[] => {
+  const r: number[] = [];
+  for (let t = 0; t < SIZE; t++) if (s.owner[t] === seat) r.push(t);
+  return r;
+};
+
+/** 공동 명의로 고를 수 있는 상대 도시 */
+export const coTargets = (s: GameState, seat: number): number[] =>
+  CITIES.filter((t) => s.owner[t] >= 0 && s.owner[t] !== seat);
+
+export function rank(s: GameState): { ranking: number[]; winners: number[] } {
+  const key = s.players.map((p, i) => ({ i, out: p.alive ? Infinity : p.out, a: p.alive ? assets(s, i) : 0, c: p.cash }));
+  key.sort((x, y) => (x.out !== y.out ? (y.out > x.out ? 1 : -1) : y.a - x.a || y.c - x.c || x.i - y.i));
+  const top = key[0];
+  return {
+    ranking: key.map((k) => k.i),
+    winners: key.filter((k) => k.out === top.out && k.a === top.a && k.c === top.c).map((k) => k.i),
+  };
+}
+
+export const teleportReady = (s: GameState, seat: number): boolean => {
+  const p = s.players[seat];
+  return flag(p, 'teleport') && !p.jailed && s.round >= p.teleportAt;
+};
+export const proxyReady = (s: GameState, seat: number): boolean =>
+  flag(s.players[seat], 'proxy') && s.round >= s.players[seat].proxyAt;
+export const nudgeReady = (s: GameState, p: Player): boolean => flag(p, 'nudge') && s.round >= p.nudgeAt;
+export const fourthReady = (s: GameState, p: Player): boolean => flag(p, 'fourth') && s.round >= p.fourthAt;
+export const heldEscape = (p: Player): string | undefined => p.held.find((h) => h.startsWith('escape'));
+export const heldPass = (p: Player): string | undefined => p.held.find((h) => h.startsWith('pass'));
+export const passCount = (p: Player): number => p.passes + p.held.filter((h) => h.startsWith('pass')).length;

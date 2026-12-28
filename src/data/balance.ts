@@ -1,0 +1,100 @@
+/** 밸런스 숫자. 조정은 여기서만 한다. (변경 기록: docs/BALANCE.md) */
+export const BAL = {
+  startCash: { 2: 300, 3: 260, 4: 220 } as Record<number, number>,
+  seatBonus: 15,
+  salary: 25,
+  /** 단계별 추가 건설비 (땅값 배수): 별장, 빌딩, 호텔, 랜드마크 */
+  build: [0, 0.5, 0.8, 1.2, 1.5],
+  /** 단계별 통행료 (땅값 배수): 땅, 별장, 빌딩, 호텔, 랜드마크 */
+  toll: [0.35, 1.4, 3.4, 6, 9],
+  monopoly: 2,
+  monopolyNeed: 3,
+  transportToll: [0, 6, 14, 28, 50],
+  inflationFrom: 10,
+  inflationEvery: 5,
+  inflationStep: 0.35,
+  lateAfter: 30,
+  lateGrow: 1.15,
+  takeover: 2,
+  takeoverMaxLevel: 2,
+  sellRate: 0.5,
+  taxRate: 0.1,
+  taxMax: 40,
+  fundFee: 20,
+  jailTries: 3,
+  /** 같은 눈이 이 개수 이상이면 추가 턴. 0이면 없음 */
+  extraTurnMatch: 3,
+  maxAugs: 8,
+  augFullCash: 30,
+  augChoices: 3,
+  hand: 3,
+  mineRate: 0.2,
+  mineMax: 50,
+  blackoutRounds: 2,
+  pickRate: 0.12,
+  pickMax: 35,
+  newsEvery: 4,
+  aid: 50,
+  festival: 2,
+  /** 등급 확률 [실버, 골드, 프리즘] - 바퀴 수 0,1,2,3+ */
+  tiers: [
+    [70, 30, 0],
+    [50, 40, 10],
+    [30, 50, 20],
+    [20, 45, 35],
+  ],
+} as const;
+
+/** 증강 효과 숫자 */
+export const AUG = {
+  salaryPlus: 15,
+  buildOff: 0.75,
+  landOff: 0.75,
+  insurance: 0.25,
+  emergency: 70,
+  transportMult: 2,
+  smugglerCards: 2,
+  smugglerHand: 2,
+  freePasses: 1,
+  mealBonus: 0.5,
+  usedRate: 0.75,
+  raiser: 1.5,
+  chainCards: 2,
+  exactMult: 3,
+  alleyMax: 20,
+  alleyMult: 2,
+  doubleKeys: 2,
+  landlord: 1.35,
+  negotiator: 1.4,
+  attraction: 12,
+  interest: 0.15,
+  interestMax: 50,
+  doubleHunter: 12,
+  mineMult: 2,
+  longMin: 13,
+  longCash: 15,
+  shortMax: 8,
+  shortCash: 15,
+  districtMult: 1.4,
+  revengeCash: 15,
+  premium: 0.5,
+  runway: 3,
+  revive: 120,
+  teleportEvery: 6,
+  proxyEvery: 5,
+  /** 한 끗 차이를 쓴 뒤 다시 쓸 때까지의 라운드 (1이면 매 턴) */
+  nudgeEvery: 2,
+  /** 네 번째 주사위가 나오는 라운드 간격 (1이면 매 턴) */
+  fourthEvery: 2,
+  /** 무혈 입성으로 공짜가 되는 땅값 상한 */
+  freeLandMax: 60,
+  juryChoices: 5,
+  coRate: 0.3,
+} as const;
+
+export const MODES = {
+  r30: { name: '30라운드', rounds: 30 },
+  r15: { name: '15라운드', rounds: 15 },
+  last: { name: '파산할 때까지', rounds: 60 },
+} as const;
+export type ModeId = keyof typeof MODES;

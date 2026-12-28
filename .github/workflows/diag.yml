@@ -1,0 +1,12 @@
+name: 임시 측정
+on: { push: { branches: ['claude/pensive-curie-y0gdtg'] } }
+jobs:
+  diag:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 22, cache: npm }
+      - run: npm ci && npx playwright install --with-deps chromium && npx vite build
+      - run: (npx vite preview --port 4173 --strictPort &) ; sleep 3; node diag/diag.mjs

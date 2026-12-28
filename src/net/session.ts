@@ -13,12 +13,27 @@ export interface Seat {
 }
 export interface Step { state: GameState; events: Ev[] }
 
+/** seat은 게임 순서(0~3). 이름은 보낸 때의 것 */
+export interface Msg { id: string; seat: number; name: string; text: string; mine: boolean }
+export const CHAT_MAX = 60;
+/** 잇달아 보낼 수 있는 간격. 규칙은 이 절반까지 허용한다 */
+export const CHAT_GAP = 1000;
+export interface Chat {
+  /** 최근 것만, 오래된 순서 */
+  messages(): Msg[];
+  onMessage: () => void;
+  readonly linked: boolean;
+  send(text: string): Promise<void>;
+}
+
 /** 화면이 아는 유일한 게임 통로. 한 기기 플레이와 온라인이 같은 모양이다. */
 export interface Session {
   readonly kind: 'local' | 'online';
   readonly code: string;
   seats: Seat[];
   state: GameState;
+  /** 온라인에만 있다 */
+  readonly chat: Chat | null;
   /** 서버와 이어져 있는가 (로컬은 항상 true) */
   readonly linked: boolean;
   onStep: (s: Step) => void;

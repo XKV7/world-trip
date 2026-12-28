@@ -40,6 +40,8 @@ export class Hud {
   private tags: PTag[] = [];
   readonly tools = h('div', { class: 'tools' });
   readonly cams = h('div', { class: 'cams' });
+  /** 왼쪽 아래: 채팅(온라인), 그 아래 기록 */
+  readonly corner = h('div', { class: 'corner' }, this.logBox);
   readonly sheet = h('div', { class: 'sheet', hidden: true });
   onPlayer: (seat: number) => void = () => {};
   /** 모든 기록 (펼쳐 보기) */
@@ -48,7 +50,7 @@ export class Hud {
   constructor(private seats: () => Seat[]) {
     this.root.append(
       h('div', { class: 'top' }, this.status, this.players, this.tools),
-      this.logBox, this.cams, this.popBox, this.bannerBox, this.dock, this.sheet,
+      this.corner, this.cams, this.popBox, this.bannerBox, this.dock, this.sheet,
     );
     this.logBox.addEventListener('click', () => this.logBox.classList.toggle('open'));
     this.build();

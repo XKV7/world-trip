@@ -29,6 +29,10 @@ async function joinByLink(p: Page, name: string, code: string): Promise<void> {
   await p.getByLabel('내 이름').fill(name);
   await p.getByRole('button', { name: '들어가기' }).click();
 }
+async function say(p: Page, text: string): Promise<void> {
+  await p.getByLabel('채팅 입력').fill(text);
+  await p.getByRole('button', { name: '전송' }).click();
+}
 /** 화면의 버튼을 눌러 조건이 될 때까지 진행한다 */
 async function playUntil(pages: Page[], ok: () => Promise<boolean>, ms: number): Promise<void> {
   const end = Date.now() + ms;
@@ -136,11 +140,34 @@ test('네 명이 링크로 모여 함께 하고, 다섯 번째는 못 들어온�
   await joinByLink(fifth, '마루', code);
   await expect(fifth.getByRole('alert')).toContainText('들어갈 수 없다');
   await fifth.close();
+  // 대기실에서 한 말은 게임에서도 보이고, 태그는 글자 그대로 나온다
+  await say(pages[1], '다 왔어? <b>굵게</b>');
+  for (const p of pages) await expect(p.locator('.talk')).toContainText('나래 다 왔어? <b>굵게</b>');
   await pages[0].getByRole('button', { name: '4명으로 시작' }).click();
   for (const p of pages) for (const n of names) await expect(p.locator('.players')).toContainText(n, { timeout: 20_000 });
   for (let i = 0; i < 4; i++) for (let k = 0; k < 4; k++) expect(await evalS(pages[i], `s.controls(${k})`)).toBe(i === k);
+  for (const p of pages) await expect(p.locator('.corner .talk')).toContainText('다 왔어?');
   await playUntil(pages, async () => (await round(pages[0])) >= 3, 120_000);
   await same(pages);
+  // 차례가 아니어도 말할 수 있고, 게임 상태는 바뀌지 않는다
+  const v = await version(pages[0]);
+  for (let i = 0; i < 4; i++) await say(pages[i], `${names[i]}의 말`);
+  for (const p of pages) for (const n of names) await expect(p.locator('.talk')).toContainText(`${n}의 말`);
+  // 글을 다 쓰고 채팅이 작아져도, 그 뒤에 새 말이 와도 마지막 말이 보인다
+  await expect(pages[0].locator('.talk p').last()).toBeInViewport({ ratio: 0.9 });
+  await pages[0].getByLabel('채팅 입력').focus();
+  await pages[0].getByLabel('채팅 입력').blur();
+  await expect(pages[0].locator('.talk p').last()).toBeInViewport({ ratio: 0.9 });
+  await pages[1].waitForTimeout(1100);
+  await say(pages[1], '마지막 말');
+  await expect(pages[0].getByText('마지막 말')).toBeInViewport({ ratio: 0.9 });
+  // 너무 빨리 보내면 막고, 쓴 글은 남겨 둔다
+  await pages[2].waitForTimeout(1100);
+  await say(pages[2], '하나');
+  await say(pages[2], '둘');
+  await expect(pages[2].locator('.chat .warn')).toContainText('천천히');
+  await expect(pages[2].getByLabel('채팅 입력')).toHaveValue('둘');
+  expect(await version(pages[0])).toBe(v);
   expect(errors.flat().filter((e) => !/PERMISSION_DENIED|permission_denied/.test(e))).toEqual([]);
   // 닫지 않으면 뒤이은 검사 동안에도 3D를 계속 그려 느려진다
   await Promise.all(pages.map((p) => p.context().close()));

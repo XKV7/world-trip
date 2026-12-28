@@ -4,6 +4,7 @@ import { cleanCode } from '../net/config';
 import { type OnlineSession, Room, SEAT_KEYS, type SeatKey } from '../net/online';
 import type { AiLevel, Session } from '../net/session';
 import type { Stage } from '../view/stage';
+import { chatBox } from './chat';
 import { btn, h } from './dom';
 import { AI_LABEL, AI_NAMES, dressUp, face, modePicker, myLook } from './home';
 import { seatMark } from './hud';
@@ -28,6 +29,7 @@ export class Online {
   private room: Room | null = null;
   private note = '';
   private nameTimer = 0;
+  private chat: ReturnType<typeof chatBox> | null = null;
 
   constructor(private root: HTMLElement, private stage: Stage, private play: (s: Session) => void, private back: () => void, code = '') {
     root.replaceChildren(h('div', { class: 'home' }, this.box));
@@ -81,11 +83,14 @@ export class Online {
     room.onGone = (t) => {
       if (room.session) return;
       this.note = t;
+      this.chat = null;
       setRoomUrl(null);
       this.root.replaceChildren(h('div', { class: 'home' }, this.box));
       this.door(room.code);
     };
     room.onStart = (s: OnlineSession) => { delete document.body.dataset.dress; this.play(s); };
+    this.chat = chatBox(room);
+    this.root.querySelector('.home')!.append(h('div', { class: 'corner' }, this.chat.root));
     this.paint();
     room.begin();
   }
@@ -114,6 +119,8 @@ export class Online {
           room.start().catch((e: unknown) => { this.note = why(e); this.paint(); });
         }, 'main wide', { disabled: filled.length < 2 }));
     typing?.focus();
+    // 자리가 바뀌면 말 앞의 무늬도 바뀐다
+    this.chat?.paint();
   }
 
   private seat(k: SeatKey, order: number, host: boolean, typing: HTMLInputElement | null): HTMLElement {

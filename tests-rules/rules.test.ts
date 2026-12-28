@@ -187,3 +187,49 @@ describe('24시간 지난 방', () => {
     await assertFails(remove(ref(db('kim'), `index/${today}/${CODE}`)));
   });
 });
+
+describe('채팅', () => {
+  const talk = (uid: string, seat: string, o: object = {}, said: unknown = now): Promise<void> => update(at(uid), {
+    'chat/-Nabcdefghijklmnopqr': { seat, name: uid, text: '안녕', at: now, ...o }, ...(said === null ? {} : { [`said/${seat}`]: said }),
+  });
+  it('자리에 앉은 사람은 로비와 게임 중에 말할 수 있다', async () => {
+    await create('host');
+    await assertSucceeds(talk('host', 's0'));
+    await playing();
+    await assertSucceeds(talk('kim', 's1'));
+  });
+  it('자리가 없는 사람은 쓰지도 읽지도 못한다', async () => {
+    await playing();
+    await assertFails(talk('choi', 's1'));
+    await assertFails(talk('choi', 's3'));
+    await assertFails(get(at('choi', '/chat')));
+    await assertSucceeds(get(at('kim', '/chat')));
+  });
+  it('남의 자리, AI 자리, 다른 이름으로 말할 수 없다', async () => {
+    await playing();
+    await assertFails(talk('kim', 's0', { name: 'host' }));
+    await assertFails(talk('host', 's2', { name: '민트' }));
+    await assertFails(talk('kim', 's1', { name: 'host' }));
+  });
+  it('비었거나 60자를 넘거나 시각이 가짜이거나 다른 항목이 있으면 거부한다', async () => {
+    await playing();
+    for (const o of [{ text: '' }, { text: '가'.repeat(61) }, { text: 1 }, { at: 1 }, { extra: 1 }]) await assertFails(talk('kim', 's1', o));
+    await assertSucceeds(talk('kim', 's1', { text: '가'.repeat(60) }));
+  });
+  it('보낸 시각을 빼거나 0.5초 안에 또 보내면 거부한다', async () => {
+    await playing();
+    await assertFails(talk('kim', 's1', {}, null));
+    await assertFails(talk('kim', 's1', {}, 1));
+    await playing('s0', { 'said/s1': Date.now() + 200 });
+    await assertFails(talk('kim', 's1'));
+    await playing('s0', { 'said/s1': Date.now() - 2000 });
+    await assertSucceeds(talk('kim', 's1'));
+  });
+  it('한 말은 고치거나 지울 수 없고, 만료된 방에서는 말할 수 없다', async () => {
+    await playing('s0', { 'chat/-Nabcdefghijklmnopqr': { seat: 's1', name: 'kim', text: '처음', at: 1 } });
+    await assertFails(talk('kim', 's1'));
+    await assertFails(remove(at('kim', '/chat/-Nabcdefghijklmnopqr')));
+    await playing('s0', { 'meta/created': Date.now() - 90_000_000 });
+    await assertFails(talk('kim', 's1'));
+  });
+});

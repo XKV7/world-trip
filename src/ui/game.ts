@@ -8,6 +8,7 @@ import type { CamMode, Insets } from '../view/camera';
 import type { Stage } from '../view/stage';
 import { BOARD } from '../data/board';
 import { isDark, tollOf } from '../engine/calc';
+import { chatBox } from './chat';
 import { Director } from './director';
 import { btn, h, won } from './dom';
 import { Hud } from './hud';
@@ -26,6 +27,7 @@ export class GameScreen {
   private queue: Step[] = [];
   private playing = false;
   private dead = false;
+  private cornerUp = 0;
   private shown: GameState;
   private labels = h('div', { class: 'labels', 'aria-hidden': 'true' });
   private pool: HTMLElement[] = [];
@@ -42,6 +44,7 @@ export class GameScreen {
     this.prompt = new Prompt(this.hud, stage, () => session.seats);
     this.prompt.setRaw((a) => session.submit(a));
     root.replaceChildren(this.labels, this.hud.root);
+    if (session.chat) this.hud.corner.prepend(chatBox(session.chat).root);
     document.body.dataset.screen = 'game';
 
     session.onStep = (s) => { this.queue.push(s); void this.pump(); };
@@ -129,6 +132,13 @@ export class GameScreen {
     if (end && phone) Object.assign(i, { top: 60, bottom: hgt - end.top });
     else if (end) i.right = w - end.left;
     this.stage.rig.setInsets(i);
+    // 왼쪽 아래 채팅과 기록이 가운데 선택 창과 겹치면 그 위로 올린다. 글을 쓰는 동안에는 내리지 않는다
+    const { corner, dock: d } = this.hud;
+    const side = corner.offsetLeft + corner.offsetWidth + 8;
+    let up = d.offsetHeight && (w - ((d.firstElementChild as HTMLElement | null)?.offsetWidth ?? 0)) / 2 < side ? hgt - d.offsetTop + 8 : 0;
+    if (corner.contains(document.activeElement)) up = Math.max(up, this.cornerUp);
+    this.cornerUp = up;
+    corner.style.setProperty('--corner-b', `${up}px`);
   };
 
   private dockWatch = new ResizeObserver(() => { if (!this.dead) this.layout(); });

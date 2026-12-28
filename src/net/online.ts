@@ -6,21 +6,22 @@
 import { initializeApp } from 'firebase/app';
 import { browserLocalPersistence, connectAuthEmulator, getAuth, setPersistence, signInAnonymously } from 'firebase/auth';
 import {
-  connectDatabaseEmulator, type Database, get, getDatabase, goOffline, goOnline, onChildAdded, onDisconnect, onValue, orderByKey, query, ref,
-  remove, serverTimestamp, set, startAt, type Unsubscribe, update,
+  connectDatabaseEmulator, type Database, get, getDatabase, goOffline, goOnline, limitToLast, onChildAdded, onChildRemoved,
+  onDisconnect, onValue, orderByKey, push, query, ref, remove, serverTimestamp, set, startAt, type Unsubscribe, update,
 } from 'firebase/database';
 import type { ModeId } from '../data/balance';
 import { fixLook, type Look } from '../data/looks';
 import { actor, apply, newGame } from '../engine/engine';
 import type { Action, GameState } from '../engine/types';
 import { CODE_CHARS, fbConfig, useEmulator } from './config';
-import type { AiLevel, Seat, Session, Step } from './session';
+import type { AiLevel, Chat, Msg, Seat, Session, Step } from './session';
 
 export type SeatKey = 's0' | 's1' | 's2' | 's3';
 export const SEAT_KEYS: readonly SeatKey[] = ['s0', 's1', 's2', 's3'];
 export interface PlayerNode { uid?: string; name: string; look: string; ai?: AiLevel; online?: boolean; left?: number }
 export interface MetaNode { host: string; seat: SeatKey; status: 'lobby' | 'playing'; mode: ModeId; created: number }
 interface StateNode { v: number; game: number; order: string; actor: SeatKey; json: string; over: boolean }
+interface ChatNode { seat: SeatKey; name: string; text: string; at: number }
 interface ActionNode { a: string; uid: string; at: number; h: number }
 
 const DAY = 86_400_000;
@@ -67,7 +68,7 @@ async function sweep(db: Database): Promise<void> {
   })).catch(() => {});
 }
 
-export class Room {
+export class Room implements Chat {
   meta!: MetaNode;
   players: Partial<Record<SeatKey, PlayerNode>> = {};
   linked = true;
@@ -77,6 +78,8 @@ export class Room {
   /** 내보내졌거나 방이 사라짐 */
   onGone: (why: string) => void = () => {};
   session: OnlineSession | null = null;
+  onMessage: () => void = () => {};
+  private chat = new Map<string, ChatNode>();
   private subs: Unsubscribe[] = [];
   private offset = 0;
   private timer = 0;
@@ -138,6 +141,7 @@ export class Room {
   /** 화면이 준비된 뒤 구독을 시작한다 */
   begin(): void {
     const lost = (): void => this.gone('방에서 나왔다.');
+    const talk = query(this.at('/chat'), orderByKey(), limitToLast(50));
     this.subs.push(
       onValue(ref(this.db, '.info/serverTimeOffset'), (v) => { this.offset = (v.val() as number) ?? 0; }),
       onValue(ref(this.db, '.info/connected'), (v) => { void this.link(v.val() === true); }),
@@ -149,6 +153,9 @@ export class Room {
         if (this.linked && this.players[this.mySeat]?.online === false) void this.link(true);
         this.changed();
       }, lost),
+      onChildAdded(talk, (s) => { this.chat.set(s.key!, s.val() as ChatNode); this.onMessage(); }),
+      // 50개를 넘겨 밀려난 것과, 먼저 보여줬다가 서버가 거절한 내 말
+      onChildRemoved(talk, (s) => { this.chat.delete(s.key!); this.onMessage(); }),
     );
     this.timer = window.setInterval(() => this.tick(), 1000);
   }
@@ -202,6 +209,22 @@ export class Room {
       this.hostGone = 0;
       void update(this.at('/meta'), { host: this.uid, seat: this.mySeat }).catch(() => {});
     }
+  }
+
+  // ───────────── 채팅 ─────────────
+  messages(): Msg[] {
+    const order = this.session?.keys ?? SEAT_KEYS.filter((k) => this.players[k]);
+    const mine = this.mySeat;
+    return [...this.chat].sort(([a], [b]) => (a < b ? -1 : 1)).map(([id, m]) => ({ id, seat: order.indexOf(m.seat), name: m.name, text: m.text, mine: m.seat === mine }));
+  }
+  /** 말과 보낸 시각을 함께 써서 규칙이 도배를 막게 한다 */
+  async send(text: string): Promise<void> {
+    const k = this.mySeat;
+    if (!k) return;
+    await update(this.at(), {
+      [`chat/${push(this.at('/chat')).key}`]: { seat: k, name: this.players[k]!.name, text, at: serverTimestamp() },
+      [`said/${k}`]: serverTimestamp(),
+    });
   }
 
   // ───────────── 로비 ─────────────
@@ -351,6 +374,8 @@ export class OnlineSession implements Session {
   }
 
   get linked(): boolean { return this.room.linked; }
+  get chat(): Chat { return this.room; }
+  get keys(): readonly SeatKey[] { return this.order; }
   controls(seat: number): boolean { return this.room.players[this.order[seat]]?.uid === this.room.uid; }
   drives(seat: number): AiLevel | null {
     if (!this.room.isHost || !this.room.linked) return null;

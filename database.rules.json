@@ -75,6 +75,25 @@
           }
         },
 
+        // 채팅: 자리에 앉은 사람이 자기 이름으로만, 0.5초에 한 번. 쓴 말은 고치거나 지울 수 없고 방과 함께 사라진다
+        "chat": {
+          "$id": {
+            ".write": "auth != null && !data.exists() && newData.exists() && root.child('rooms/' + $code + '/meta/created').val() > now - 86400000 && root.child('rooms/' + $code + '/players/' + newData.child('seat').val() + '/uid').val() == auth.uid && newData.parent().parent().child('said/' + newData.child('seat').val()).val() == now",
+            ".validate": "$id.length == 20 && newData.hasChildren(['seat', 'name', 'text', 'at'])",
+            "seat": { ".validate": "newData.isString() && newData.val().matches(/^s[0-3]$/)" },
+            "name": { ".validate": "newData.val() == newData.parent().parent().parent().child('players/' + newData.parent().child('seat').val() + '/name').val()" },
+            "text": { ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 60" },
+            "at": { ".validate": "newData.val() == now" },
+            "$other": { ".validate": false }
+          }
+        },
+        "said": {
+          "$seat": {
+            ".write": "auth != null && root.child('rooms/' + $code + '/players/' + $seat + '/uid').val() == auth.uid && newData.val() == now && (!data.exists() || data.val() < now - 500)",
+            ".validate": "$seat.matches(/^s[0-3]$/)"
+          }
+        },
+
         "$other": { ".validate": false }
       }
     }

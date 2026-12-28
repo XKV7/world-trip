@@ -86,8 +86,17 @@ input, select { min-height: 44px; padding: 6px 12px; border: 2px solid var(--lin
 .tools .btn { padding: 6px 11px; min-height: 48px; }
 
 .cams { position: absolute; right: 10px; bottom: calc(14px + var(--safe-b)); display: flex; gap: 5px; }
-.log { position: absolute; left: 10px; bottom: calc(14px + var(--safe-b)); width: 258px; max-height: 78px; overflow: hidden; padding: 6px 10px; border-radius: 10px; background: rgba(255, 248, 234, .93); border: 1.5px solid var(--line); font-size: 13px; cursor: pointer; }
-.log.open { max-height: 46vh; overflow-y: auto; }
+/* 왼쪽 아래: 채팅, 그 아래 기록. --corner-b는 선택 창과 겹칠 때 game.ts가 올려 준다 */
+.corner { position: absolute; left: 10px; bottom: max(calc(14px + var(--safe-b)), var(--corner-b, 0px)); width: 258px; display: flex; flex-direction: column; gap: 6px; z-index: 1; }
+.chat { pointer-events: auto; display: grid; gap: 5px; padding: 6px; border-radius: 12px; background: rgba(255, 248, 234, .93); border: 1.5px solid var(--line); }
+/* 평소에는 보드 모서리 칸을 가리지 않게 낮고, 글을 쓰거나 읽으려고 누르면 커진다 */
+.talk { max-height: 62px; overflow-y: auto; overscroll-behavior: contain; padding: 0 4px; font-size: 14px; line-height: 1.35; user-select: text; -webkit-user-select: text; }
+.talk p { overflow-wrap: anywhere; padding: 2px 0; } .talk .mark { width: 14px; height: 14px; border-radius: 4px; margin-right: 5px; vertical-align: -2px; } .talk .new { animation: said 2.4s ease-out; border-radius: 6px; }
+@keyframes said { from { background: #ffd79a; } }
+.chat .warn { font-size: 13px; padding: 0 4px; } .say { display: flex; gap: 5px; } .say input { flex: 1; width: 40px; padding: 6px 10px; } .say .btn { box-shadow: none; padding: 6px 11px; }
+.chat:focus-within .talk { max-height: 170px; } .chat + .log { max-height: 46px; }
+.log { max-height: 78px; overflow: hidden; padding: 6px 10px; border-radius: 10px; background: rgba(255, 248, 234, .93); border: 1.5px solid var(--line); font-size: 13px; cursor: pointer; }
+.log.open, .chat + .log.open { max-height: 40vh; overflow-y: auto; }
 .log:empty { display: none; }
 .line { display: flex; gap: 6px; align-items: baseline; padding: 1px 0; }
 .line .mark { width: 11px; height: 11px; border-radius: 3px; align-self: center; }
@@ -208,7 +217,7 @@ input, select { min-height: 44px; padding: 6px 12px; border: 2px solid var(--lin
 @media (max-width: 1180px) and (min-width: 701px) {
   .status { flex-wrap: wrap; height: auto; max-width: 210px; gap: 0 10px; padding: 4px 10px; } .status b { font-size: 17px; }
   .ptag { flex-basis: 190px; padding: 4px 7px 4px 6px; gap: 6px; } .chips { gap: 4px; font-size: 11.5px; }
-  .log { bottom: calc(78px + var(--safe-b)); width: 210px; } .cams { flex-direction: column; bottom: calc(14px + var(--safe-b)); }
+  .corner { width: 210px; } .cams { flex-direction: column; bottom: calc(14px + var(--safe-b)); }
   .dock { width: min(700px, calc(100vw - 170px)); }
 }
 /* 폰 */
@@ -221,7 +230,11 @@ input, select { min-height: 44px; padding: 6px 12px; border: 2px solid var(--lin
   .players[data-n='3'] .ptag { flex-wrap: wrap; height: 60px; gap: 0 4px; } .players[data-n='3'] .who { flex: 1 0 70%; } .players[data-n='3'] .money { width: 100%; display: flex; justify-content: space-between; align-items: baseline; } .players[data-n='3'] .chips .chip:nth-child(-n+2) { display: none; }
   .tools .btn { min-height: 44px; padding: 4px 9px; } .tools { gap: 4px; }
   .cams { right: 6px; bottom: auto; top: calc(166px + var(--safe-t)); flex-direction: column; } .cams .btn { padding: 4px 8px; font-size: 13px; }
-  .log { left: 6px; bottom: auto; top: calc(166px + var(--safe-t)); width: 200px; max-height: 46px; font-size: 12px; padding: 4px 8px; }
+  .corner { left: 6px; width: 200px; } .log { max-height: 46px; font-size: 12px; padding: 4px 8px; } .talk { font-size: 13px; }
+  .hud .corner:not(:has(.chat)) { bottom: auto; top: calc(166px + var(--safe-t)); }
+  /* 대기실에서는 자리가 없어 방 카드 아래에 놓는다 */
+  .home .corner { position: static; width: 100%; } .home:has(.corner) { gap: 8px; }
+  .chat:focus-within .talk { max-height: 110px; }
   .dock { width: calc(100vw - 12px); bottom: calc(6px + var(--safe-b)); }
   .ticket { width: 100%; padding: 8px 14px 11px; } .thead h2 { font-size: 20px; }
   .choices { display: grid; grid-template-columns: 1fr 1fr; } .choices[data-n='1'], .choices[data-n='3'] { grid-template-columns: 1fr; } .choices[data-n='4'] { grid-template-columns: 1fr 1fr; } .choice { min-width: 0; } .choice.tall { width: auto; }
@@ -275,9 +288,11 @@ body[data-dress] .home { visibility: hidden; }
 .lobby .seat .btn.main { padding-inline: 14px; white-space: nowrap; }
 
 /* 결과 창이 뜨면 겹치는 조작 단추를 치운다 */
-body:has(.result) .cams { display: none; }
+body:has(.result) :is(.cams, .log) { display: none; }
 @media (max-width: 700px) {
   body:has(.result) .players, body:has(.result) .tools { display: none; }
+  /* 아래는 결과 창, 가운데는 우승한 말이라 채팅을 위로 옮긴다 */
+  body:has(.result) .hud .corner { top: calc(56px + var(--safe-t)); bottom: auto; right: 6px; width: auto; } body:has(.result) .talk { max-height: 44px; }
   .result { padding-top: 0; } .result .panel { max-height: 62vh; overflow: auto; overscroll-behavior: contain; }
   body:not(.peeking):has(.overlay:not([hidden]) .augmodal) :is(.cams, .tools) { visibility: hidden; }
 }

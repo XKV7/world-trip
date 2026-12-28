@@ -11,6 +11,7 @@ export class LocalSession implements Session {
   readonly kind = 'local';
   readonly code = '';
   readonly linked = true;
+  readonly chat = null;
   onStep: (s: Step) => void = () => {};
   onSeats: () => void = () => {};
   onNotice: (t: string) => void = () => {};

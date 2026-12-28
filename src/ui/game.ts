@@ -1,0 +1,212 @@
+/** 게임 화면. 세션에서 온 단계를 차례로 재생하고, 끝나면 선택 창이나 AI로 넘긴다. */
+import { askAi } from '../ai/brain';
+import { actor } from '../engine/engine';
+import type { GameState } from '../engine/types';
+import type { Session, Step } from '../net/session';
+import { PLACES, TILE_TOP } from '../view/layout';
+import type { CamMode, Insets } from '../view/camera';
+import type { Stage } from '../view/stage';
+import { BOARD } from '../data/board';
+import { tollOf } from '../engine/calc';
+import { Director } from './director';
+import { btn, h, won } from './dom';
+import { Hud } from './hud';
+import { menuPanel } from './menu';
+import { Prompt } from './prompt';
+import { showResult } from './result';
+import { saveSettings, settings } from './settings';
+import { josa } from './text';
+
+const delay = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
+
+export class GameScreen {
+  readonly hud: Hud;
+  private director: Director;
+  private prompt: Prompt;
+  private queue: Step[] = [];
+  private playing = false;
+  private dead = false;
+  private shown: GameState;
+  private labels = h('div', { class: 'labels', 'aria-hidden': 'true' });
+  private pool: HTMLElement[] = [];
+  private selected = -1;
+  private skipBtn!: HTMLButtonElement;
+  private aiTurn = 0;
+  private camBtns = new Map<CamMode, HTMLButtonElement>();
+
+  constructor(private session: Session, private stage: Stage, private root: HTMLElement, private exit: () => void) {
+    this.shown = session.state;
+    this.hud = new Hud(() => session.seats);
+    this.director = new Director(stage, this.hud, () => session.seats, (i) => session.controls(i));
+    this.prompt = new Prompt(this.hud, stage, () => session.seats);
+    this.prompt.setRaw((a) => session.submit(a));
+    root.replaceChildren(this.labels, this.hud.root);
+    document.body.dataset.screen = 'game';
+
+    session.onStep = (s) => { this.queue.push(s); void this.pump(); };
+    session.onSeats = () => { this.hud.syncSeats(); if (!this.playing) this.decide(); };
+    session.onNotice = (t) => this.hud.log(t);
+    session.onRestart = () => { if (!this.dead) this.begin(); };
+    this.hud.onPlayer = (i) => { this.hud.playerSheet(this.shown, i, session.controls(i), () => {}); };
+    stage.onPick = ({ tile, seat }) => {
+      if (this.prompt.tapTile(tile)) return;
+      if (seat >= 0) { this.hud.playerSheet(this.shown, seat, session.controls(seat), () => {}); return; }
+      if (tile < 0) { this.select(-1); this.hud.closeSheet(); return; }
+      this.select(tile);
+      this.hud.tileSheet(this.shown, tile, () => this.select(-1));
+    };
+    stage.onFrame = () => this.drawLabels();
+    this.controls();
+    this.begin();
+  }
+
+  private begin(): void {
+    this.queue = [];
+    this.playing = false;
+    this.shown = this.session.state;
+    this.root.querySelector('.result')?.remove();
+    this.hud.build();
+    this.hud.syncSeats();
+    this.stage.setTokens(this.session.seats.map((s) => s.look));
+    this.stage.dice.hide();
+    this.stage.tokens.forEach((t, i) => t.put(this.shown.players[i].pos));
+    this.stage.sync(this.shown);
+    this.hud.sync(this.shown);
+    this.applySettings();
+    this.layout();
+    this.stage.focus(this.shown.players[this.shown.cur].pos);
+    this.stage.rig.set(this.stage.rig.portrait ? 'follow' : 'full');
+    this.stage.rig.snap();
+    this.decide();
+  }
+
+  private applySettings(): void {
+    this.stage.tl.speed = settings.speed;
+    this.stage.rig.auto = settings.autoCam;
+    this.stage.setReduced(settings.reduced);
+  }
+
+  private controls(): void {
+    const mode = (m: CamMode, label: string): HTMLButtonElement => {
+      const b = btn(label, () => { this.stage.rig.set(m); this.markCam(); }, 'small cam');
+      this.camBtns.set(m, b);
+      return b;
+    };
+    const auto = btn('자동', () => {
+      saveSettings({ autoCam: !settings.autoCam });
+      this.stage.rig.auto = settings.autoCam;
+      auto.setAttribute('aria-pressed', String(settings.autoCam));
+    }, 'small cam', { 'aria-pressed': settings.autoCam, title: '시점 자동 전환' });
+    this.hud.cams.append(mode('full', '전체'), mode('follow', '말'), mode('dice', '주사위'), auto);
+    const speed = btn(`${settings.speed}배`, () => {
+      const next = ({ 1: 2, 2: 4, 4: 1 } as const)[settings.speed];
+      saveSettings({ speed: next });
+      this.stage.tl.speed = next;
+      speed.textContent = `${next}배`;
+    }, 'small', { title: '연출 속도' });
+    this.skipBtn = btn('건너뛰기', () => { if (this.playing) { this.stage.tl.instant = true; this.stage.tl.flush(); } }, 'small', { hidden: true });
+    this.hud.tools.append(speed, this.skipBtn, btn('메뉴', () => {
+      this.root.append(menuPanel(this.stage, () => { this.applySettings(); speed.textContent = `${settings.speed}배`; auto.setAttribute('aria-pressed', String(settings.autoCam)); }, () => this.leave(), this.session.code));
+    }, 'small'));
+    addEventListener('resize', this.layout);
+  }
+  private markCam(): void { for (const [m, b] of this.camBtns) b.classList.toggle('on', this.stage.rig.mode === m); }
+
+  private layout = (): void => {
+    const w = innerWidth;
+    const hgt = innerHeight;
+    const phone = w < 700;
+    const i: Insets = phone
+      ? { top: 118, bottom: Math.min(300, hgt * 0.34), left: 6, right: 6 }
+      : { top: hgt < 800 ? 70 : 82, bottom: hgt < 800 ? 118 : 150, left: 10, right: 10 };
+    this.stage.rig.setInsets(i);
+  };
+
+  private select(t: number): void { this.selected = t; this.stage.board.select(t); }
+
+  private async pump(): Promise<void> {
+    if (this.playing) return;
+    this.playing = true;
+    this.prompt.clear();
+    this.skipBtn.hidden = false;
+    while (this.queue.length && !this.dead) {
+      const step = this.queue.shift()!;
+      // 밀린 기록이 많으면(재접속) 앞의 것은 바로 넘긴다
+      if (this.queue.length > 2) { this.stage.tl.instant = true; this.stage.tl.flush(); }
+      for (const ev of step.events) {
+        if (this.dead) return;
+        await this.director.play(ev);
+      }
+      this.shown = step.state;
+      this.stage.sync(step.state);
+      this.hud.sync(step.state);
+      if (this.queue.length <= 2) this.stage.tl.instant = document.hidden;
+    }
+    this.playing = false;
+    this.skipBtn.hidden = true;
+    if (!this.dead) this.decide();
+  }
+
+  /** 지금 누가 무엇을 해야 하는지 보여준다 */
+  private decide(): void {
+    const s = this.session.state;
+    const turn = ++this.aiTurn;
+    if (s.over) {
+      this.prompt.clear();
+      if (!this.root.querySelector('.result')) showResult(this.root, this.session, this.stage, () => this.leave());
+      return;
+    }
+    const seat = actor(s);
+    const ai = this.session.drives(seat);
+    if (this.session.controls(seat) && !ai) {
+      this.prompt.show(s, (a) => this.session.submit(a));
+      return;
+    }
+    const name = this.session.seats[seat].name;
+    this.prompt.waiting(ai ? `${josa(name, '이/가')} 생각하는 중` : `${josa(name, '이/가')} 고르는 중`);
+    if (!ai) return;
+    void (async () => {
+      const [a] = await Promise.all([askAi(ai, s), document.hidden ? null : delay(260 / settings.speed)]);
+      if (!this.dead && turn === this.aiTurn && this.session.state === s) this.session.submit(a);
+    })();
+  }
+
+  /** 가까이 있거나 고른 칸의 이름표 */
+  private drawLabels(): void {
+    this.markCam();
+    const rig = this.stage.rig;
+    const s = this.shown;
+    const near: number[] = [];
+    if (rig.distance < 21) {
+      const c = rig.lookAt;
+      near.push(...PLACES.map((p, t) => ({ t, d: Math.hypot(p.x - c.x, p.z - c.z) })).filter((x) => x.d < 7.5).sort((a, b) => a.d - b.d).slice(0, 12).map((x) => x.t));
+    }
+    if (this.selected >= 0 && !near.includes(this.selected)) near.push(this.selected);
+    for (let i = 0; i < Math.max(near.length, this.pool.length); i++) {
+      let el = this.pool[i];
+      if (!el) { el = h('div', { class: 'tlabel' }); this.pool.push(el); this.labels.append(el); }
+      const t = near[i];
+      if (t === undefined) { el.hidden = true; continue; }
+      const pl = PLACES[t];
+      const p = this.stage.project(pl.x - pl.bx * 0.36, TILE_TOP, pl.z - pl.bz * 0.36 + 0.42);
+      el.hidden = !p.ok;
+      if (!p.ok) continue;
+      const toll = s.owner[t] >= 0 ? tollOf(s, t) : 0;
+      const text = BOARD[t].name + (s.owner[t] >= 0 ? `\n${won(toll)}` : BOARD[t].price ? `\n${BOARD[t].price}` : '');
+      if (el.textContent !== text) { el.textContent = text; el.classList.toggle('owned', s.owner[t] >= 0); }
+      el.style.transform = `translate(-50%,0) translate(${p.x.toFixed(1)}px,${p.y.toFixed(1)}px)`;
+    }
+  }
+
+  private leave(): void {
+    this.dead = true;
+    removeEventListener('resize', this.layout);
+    this.stage.tl.instant = false;
+    this.stage.tl.flush();
+    this.stage.onFrame = () => {};
+    this.stage.onPick = () => {};
+    this.prompt.clear();
+    this.session.leave();
+    this.exit();
+  }
+}

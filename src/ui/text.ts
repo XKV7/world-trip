@@ -1,0 +1,95 @@
+import { AUG_BY_ID } from '../data/augments';
+import { BOARD, REGIONS } from '../data/board';
+import { DISRUPTS, NEWS } from '../data/disrupts';
+import { KEY_BY_ID } from '../data/keys';
+import { KEY_NAME } from '../data/names';
+import type { Ev, MoneyWhy, NoticeCode } from '../engine/types';
+import { won } from './dom';
+
+export const LEVELS = ['땅', '별장', '빌딩', '호텔', '랜드마크'] as const;
+
+/** 받침에 맞는 조사. josa('서울', '을/를') → '서울을' */
+export function josa(word: string, pair: string): string {
+  const [a, b] = pair.split('/');
+  const c = word.charCodeAt(word.length - 1);
+  if (c >= 0xac00 && c <= 0xd7a3) {
+    const f = (c - 0xac00) % 28;
+    if (pair === '으로/로') return word + (f !== 0 && f !== 8 ? a : b);
+    return word + (f ? a : b);
+  }
+  if (/[0-9]$/.test(word)) return word + (/[013678]$/.test(word) ? a : b);
+  return word + (/[aeiouyAEIOUY]$/.test(word) ? b : a);
+}
+
+const WHY: Partial<Record<MoneyWhy, string>> = {
+  salary: '월급', tax: '세금', fee: '기금 납부', fund: '복지기금', fundBonus: '모금가', keyGain: KEY_NAME, keyFine: '벌금',
+  keyTax: '건물 비용', keyGift: '축하금', aid: '국제 원조', augFull: '증강이 가득 차서', emergency: '비상금', insurance: '여행자 보험', attraction: '관광 명소',
+  interest: '이자', hunter: '더블 헌터', longhaul: '장거리 노선', shorthaul: '단거리 노선', revenge: '앙갚음', premium: '권리금',
+  revive: '두 번째 인생', proxy: '대납', coown: '공동 명의', meal: '기내식',
+};
+export const NOTICE: Readonly<Record<NoticeCode, string>> = {
+  noCash: '살 돈이 모자라 지나친다',
+  maxed: '더 지을 수 없다',
+  noTakeover: '호텔 이상은 인수할 수 없다',
+  fortress: '철옹성이라 인수할 수 없다',
+  noCityToSell: '팔 도시가 없어 그냥 지나간다',
+  noBuilding: '건물이 없어 낼 돈도 없다',
+  fundEmpty: '복지기금이 비어 있다',
+  taxFree: '절세의 신 덕분에 내지 않는다',
+  noCash0: '현금이 없어 낼 세금도 없다',
+  newsNoTarget: '무너질 건물이 없다',
+  autobuildNone: '자동 증축할 도시가 없다',
+  coWait: '고를 상대 도시가 아직 없다. 생기면 고른다',
+  mineImmune: '방탄 여권으로 지뢰를 지나친다',
+  barricadeImmune: '방탄 여권으로 바리케이드를 통과한다',
+  lostExtra: '우주여행을 예약해 추가 턴은 사라진다',
+  transportNoTakeover: '교통은 인수할 수 없다',
+  takeoverCash: '인수하기엔 현금이 모자란다',
+};
+/** 너무 잦아서 기록에만 남기는 안내 */
+export const QUIET: ReadonlySet<NoticeCode> = new Set(['takeoverCash', 'transportNoTakeover', 'noTakeover', 'maxed']);
+
+export function logLine(ev: Ev, name: (seat: number) => string): string | null {
+  const N = 'seat' in ev && ev.seat >= 0 ? name(ev.seat) : '';
+  switch (ev.e) {
+    case 'news': return `세계 뉴스: ${ev.region >= 0 ? REGIONS[ev.region] + ' ' : ''}${NEWS[ev.id].name}`;
+    case 'diceDone': return `${N} 주사위 ${ev.dice.join('+')}${ev.sum !== ev.dice.reduce((a, b) => a + b, 0) ? ' 보정' : ''} = ${ev.moves ? ev.steps : ev.sum}`;
+    case 'pass': return ev.exact ? `${josa(N, '이/가')} 출발에 정확히 도착` : `${josa(N, '이/가')} 출발을 지났다`;
+    case 'money': {
+      const w = WHY[ev.why];
+      if (!w) return null;
+      if (typeof ev.to === 'number') return `${name(ev.to)} +${won(ev.amount)} (${w})`;
+      return typeof ev.from === 'number' ? `${name(ev.from)} -${won(ev.amount)} (${w})` : null;
+    }
+    case 'buy': return `${josa(N, '이/가')} ${josa(BOARD[ev.tile].name, '을/를')} ${ev.cost ? won(ev.cost) + '에 샀다' : '공짜로 얻었다'}`;
+    case 'level':
+      if (ev.why === 'build') return `${BOARD[ev.tile].name}에 ${josa(LEVELS[ev.to], '을/를')} 지었다`;
+      if (ev.why === 'auto') return `${josa(BOARD[ev.tile].name, '이/가')} 저절로 ${josa(LEVELS[ev.to], '으로/로')} 자랐다`;
+      return `${BOARD[ev.tile].name} 건물이 한 단계 무너졌다`;
+    case 'monopoly': return `${N}, ${REGIONS[ev.region]} 독점!`;
+    case 'toll':
+      if (ev.how === 'dark') return `${BOARD[ev.tile].name} 정전, 통행료 없음`;
+      if (ev.how === 'strike') return `${BOARD[ev.tile].name} 파업, 통행료 없음`;
+      if (ev.how === 'pass') return `${josa(N, '이/가')} 면제권으로 ${won(ev.amount)}을 아꼈다`;
+      if (ev.how === 'proxy') return `은행이 ${N} 대신 ${won(ev.amount)}을 냈다`;
+      return `${N} → ${name(ev.owner)} 통행료 ${won(ev.amount)}`;
+    case 'sell': return `${josa(N, '이/가')} ${BOARD[ev.tile].name} ${josa(ev.to < 0 && ev.from > 0 ? '전체' : LEVELS[ev.from], '을/를')} ${won(ev.gain)}에 팔았다`;
+    case 'takeover': return `${josa(N, '이/가')} ${josa(BOARD[ev.tile].name, '을/를')} ${won(ev.cost)}에 인수`;
+    case 'key': return `${N} ${KEY_NAME}: ${KEY_BY_ID[ev.card].title}`;
+    case 'held': return ev.used ? `${josa(N, '이/가')} 보관 카드를 썼다` : `${josa(N, '이/가')} 카드를 보관한다`;
+    case 'card': return `${josa(N, '이/가')} ${ev.target >= 0 ? name(ev.target) + '에게 ' : ''}${DISRUPTS[ev.card].name}${ev.tile >= 0 ? ` (${BOARD[ev.tile].name})` : ''}`;
+    case 'cardGet': return `${josa(N, '이/가')} 방해 카드를 얻었다`;
+    case 'mine': return `${N}, 지뢰를 밟아 ${josa(name(ev.owner), '이/가')} ${won(ev.amount)}을 챙겼다`;
+    case 'barricade': return `${josa(N, '이/가')} 바리케이드에 막혔다`;
+    case 'jail': return `${josa(N, '이/가')} 무인도에 갇혔다`;
+    case 'free': return ev.how === 'aug' ? `${josa(N, '은/는')} 갇히지 않는다` : `${josa(N, '이/가')} 무인도에서 나왔다`;
+    case 'space': return `${josa(N, '이/가')} 다음 턴에 우주여행을 떠난다`;
+    case 'extra': return `${N}, 한 턴 더`;
+    case 'augGet': return `${N} 증강: ${AUG_BY_ID[ev.id].name}`;
+    case 'co': return ev.end ? `${BOARD[ev.tile].name} 공동 명의가 끝났다` : `${josa(N, '이/가')} ${BOARD[ev.tile].name} 공동 명의`;
+    case 'revive': return `${josa(N, '이/가')} 두 번째 인생을 시작한다`;
+    case 'bankrupt': return `${N} 파산`;
+    case 'notice': return N ? `${N}: ${NOTICE[ev.code]}` : NOTICE[ev.code];
+    default: return null;
+  }
+}

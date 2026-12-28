@@ -1,4 +1,5 @@
 import type { ModeId } from '../data/balance';
+import { fixLook } from '../data/looks';
 import { apply, newGame } from '../engine/engine';
 import type { Action, GameState } from '../engine/types';
 import type { AiLevel, Seat, Session, Step } from './session';
@@ -22,7 +23,9 @@ export class LocalSession implements Session {
   static saved(): LocalSave | null {
     try {
       const s = JSON.parse(localStorage.getItem(KEY) ?? 'null') as LocalSave | null;
-      return s && s.state?.v === 1 && !s.state.over && s.seats?.length === s.state.players.length ? s : null;
+      if (!s || s.state?.v !== 1 || s.state.over || s.seats?.length !== s.state.players.length) return null;
+      s.seats.forEach((x, i) => { x.look = fixLook(x.look, i); });
+      return s;
     } catch { return null; }
   }
   static clear(): void { try { localStorage.removeItem(KEY); } catch { /* 저장소를 못 쓰는 환경 */ } }

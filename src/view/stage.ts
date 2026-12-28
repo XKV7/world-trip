@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { GameState } from '../engine/types';
 import type { Look } from '../data/looks';
+import { Avatar } from './avatar';
 import { BoardView, type Mat } from './board';
 import { CameraRig } from './camera';
 import { DiceView } from './diceView';
@@ -10,6 +11,9 @@ import { Timeline } from './timeline';
 import { Token } from './token';
 
 export type Quality = 'high' | 'mid' | 'low';
+
+/** 보드 대신 보여줄 장면 (캐릭터 고르기) */
+export interface Shown { scene: THREE.Scene; cam: THREE.PerspectiveCamera; onDrag: (dx: number) => void; onFrame: (dt: number, w: number, h: number) => void }
 
 export class Stage {
   readonly scene = new THREE.Scene();
@@ -36,7 +40,7 @@ export class Stage {
   /** 자동 품질: 느리면 한 단계씩 내린다 */
   autoQuality = true;
   onQuality: (q: Quality) => void = () => {};
-  private look3: { active: boolean; scene: THREE.Scene; cam: THREE.PerspectiveCamera } | null = null;
+  private look3: Shown | null = null;
 
   constructor(readonly canvas: HTMLCanvasElement, q: Quality) {
     this.quality = q;
@@ -105,7 +109,7 @@ export class Stage {
   }
 
   setTokens(looks: readonly Look[]): void {
-    for (const t of this.tokens) this.scene.remove(t.group);
+    for (const t of this.tokens) t.dispose();
     this.tokens = looks.map((l, i) => new Token(i, l, this.vertex, this.tl));
     for (const t of this.tokens) this.scene.add(t.group);
   }
@@ -139,8 +143,47 @@ export class Stage {
   }
 
   /** 다른 장면(캐릭터 고르기)을 대신 그린다 */
-  showScene(scene: THREE.Scene | null, cam?: THREE.PerspectiveCamera): void {
-    this.look3 = scene && cam ? { active: true, scene, cam } : null;
+  showScene(s: Shown | null): void { this.look3 = s; }
+
+  private shots = new Map<string, string>();
+  private booth: { scene: THREE.Scene; cam: THREE.PerspectiveCamera } | null = null;
+  /** 외형의 작은 얼굴 그림 (로비 목록용) */
+  portrait(look: Look): string {
+    const key = look.join();
+    let url = this.shots.get(key);
+    if (url) return url;
+    if (!this.booth) {
+      const scene = new THREE.Scene();
+      scene.background = new THREE.Color('#f7e2b8');
+      const sun = new THREE.DirectionalLight('#fff3dc', 2.4);
+      sun.position.set(1.5, 2.5, 3);
+      scene.add(sun, new THREE.HemisphereLight('#eef8ff', '#e2b77d', 1.6));
+      const cam = new THREE.PerspectiveCamera(26, 1, 0.1, 10);
+      cam.position.set(0.5, 0.78, 2.1);
+      cam.lookAt(0, 0.66, 0);
+      this.booth = { scene, cam };
+    }
+    const av = new Avatar(this.vertex, look);
+    av.freeze('idle', 0);
+    this.booth.scene.add(av.root);
+    const r = this.renderer;
+    const n = 112;
+    const k = r.getPixelRatio();
+    r.setViewport(0, 0, n / k, n / k);
+    r.setScissor(0, 0, n / k, n / k);
+    r.setScissorTest(true);
+    r.render(this.booth.scene, this.booth.cam);
+    const c = document.createElement('canvas');
+    c.width = c.height = n;
+    c.getContext('2d')!.drawImage(this.canvas, 0, this.canvas.height - n, n, n, 0, 0, n, n);
+    url = c.toDataURL();
+    r.setScissorTest(false);
+    r.setViewport(0, 0, this.canvas.clientWidth, this.canvas.clientHeight);
+    av.dispose();
+    // 같은 프레임 안에 원래 장면을 다시 그려 깜빡이지 않게 한다
+    if (this.look3) r.render(this.look3.scene, this.look3.cam); else r.render(this.scene, this.rig.cam);
+    this.shots.set(key, url);
+    return url;
   }
 
   private loop = (now: number): void => {
@@ -160,9 +203,13 @@ export class Stage {
     this.board.names.update(this.rig.azimuth);
     this.dice.update(dt);
     this.fx.update(dt);
+    Token.view = this.rig.azimuth;
     for (const t of this.tokens) t.update(dt);
     this.onFrame(dt);
-    if (this.look3) this.renderer.render(this.look3.scene, this.look3.cam);
+    if (this.look3) {
+      this.look3.onFrame(dt, this.canvas.clientWidth, this.canvas.clientHeight);
+      this.renderer.render(this.look3.scene, this.look3.cam);
+    }
     else this.renderer.render(this.scene, this.rig.cam);
   };
   private watch(raw: number): void {
@@ -198,6 +245,7 @@ export class Stage {
       p.x = e.clientX;
       p.y = e.clientY;
       moved += Math.abs(dx) + Math.abs(dy);
+      if (this.look3) { this.look3.onDrag(dx); return; }
       if (pts.size === 1) {
         if (moved < 6) return;
         if (e.pointerType === 'mouse' && !(e.buttons & 2) && !e.shiftKey) this.rig.drag(dx, dy);

@@ -14,7 +14,7 @@ export async function step(page: Page): Promise<boolean> {
     const vis = (e: Element): boolean => { const r = e.getBoundingClientRect(); return r.width > 0 && !(e as HTMLButtonElement).disabled && getComputedStyle(e).visibility !== 'hidden'; };
     const all = [...document.querySelectorAll<HTMLButtonElement>('.overlay:not([hidden]) button, .dock button')].filter(vis);
     if (!all.length) return false;
-    const roll = all.find((b) => b.textContent?.includes('굴리기'));
+    const roll = all.find((b) => b.id === 'roll');
     if (roll) {
       const o = { bubbles: true, pointerId: 1, pointerType: 'mouse', button: 0 };
       roll.dispatchEvent(new PointerEvent('pointerdown', o));

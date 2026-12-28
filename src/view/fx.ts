@@ -7,14 +7,14 @@ import { IN_H, IN_W, PLACES, TILE_TOP } from './layout';
 import { SEATS } from './palette';
 import type { Timeline } from './timeline';
 
-interface P { on: boolean; x: number; y: number; z: number; vx: number; vy: number; vz: number; g: number; life: number; max: number; size: number; spin: number; floor: number }
+interface P { on: boolean; x: number; y: number; z: number; vx: number; vy: number; vz: number; g: number; life: number; max: number; size: number; spin: number; floor: number; flat: number }
 const MAX = 320;
 const HIDE = new THREE.Matrix4().makeScale(0, 0, 0);
 
 export class Fx {
   readonly group = new THREE.Group();
   private mesh: THREE.InstancedMesh;
-  private ps: P[] = Array.from({ length: MAX }, () => ({ on: false, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, g: 0, life: 0, max: 1, size: 1, spin: 0, floor: -9 }));
+  private ps: P[] = Array.from({ length: MAX }, () => ({ on: false, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, g: 0, life: 0, max: 1, size: 1, spin: 0, floor: -9, flat: 0 }));
   private next = 0;
   private m = new THREE.Matrix4();
   private q = new THREE.Quaternion();
@@ -47,7 +47,7 @@ export class Fx {
   spawn(o: Partial<P> & { color: string }): void {
     const i = this.next;
     this.next = (this.next + 1) % MAX;
-    Object.assign(this.ps[i], { on: true, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, g: -9, life: 0, max: 0.8, size: 0.1, spin: Math.random() * 6, floor: -9 }, o);
+    Object.assign(this.ps[i], { on: true, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, g: -9, life: 0, max: 0.8, size: 0.1, spin: Math.random() * 6, floor: -9, flat: 0 }, o);
     this.mesh.setColorAt(i, this.c.set(o.color));
     if (this.mesh.instanceColor) this.mesh.instanceColor.needsUpdate = true;
   }
@@ -60,6 +60,12 @@ export class Fx {
         x, y, z, vx: Math.cos(a) * r, vz: Math.sin(a) * r, vy: (o.up ?? 3) * (0.5 + Math.random()), g: o.g ?? -9,
         size: (o.size ?? 0.12) * (0.6 + Math.random() * 0.8), max: (o.life ?? 0.8) * (0.7 + Math.random() * 0.6), floor: 0.05, color: colors[i % colors.length],
       });
+    }
+  }
+  /** 바닥에 잠깐 남는 발자국 두 개 */
+  prints(x: number, y: number, z: number, yaw: number): void {
+    for (const s of [-1, 1]) {
+      this.spawn({ x: x + Math.cos(yaw) * s * 0.1 + Math.sin(yaw) * s * 0.12, y, z: z - Math.sin(yaw) * s * 0.1 + Math.cos(yaw) * s * 0.12, g: 0, max: 2.6, size: 0.17, spin: yaw, flat: 1, color: '#6b4a2b' });
     }
   }
   /** 건물이 지어질 때 먼지 */
@@ -140,7 +146,7 @@ export class Fx {
       this.snowT += dt * 46 * this.density;
       while (this.snowT > 1) {
         this.snowT -= 1;
-        this.spawn({ x: (Math.random() - 0.5) * (IN_W + 4), y: 7, z: (Math.random() - 0.5) * (IN_H + 4), vx: 0.4, vy: -2.2, vz: 0.2, g: 0, max: 3.4, size: 0.12, color: '#ffffff', floor: 0.05 });
+        this.spawn({ x: (Math.random() - 0.5) * (IN_W + 4), y: 7, z: (Math.random() - 0.5) * (IN_H + 4), vx: 0.4, vy: -2.2, vz: 0.2, g: 0, max: 3.4, size: 0.2, color: '#ffffff', floor: 0.05 });
       }
     }
     const d = dt * Math.min(2, this.tl.speed);
@@ -156,7 +162,8 @@ export class Fx {
       p.x += p.vx * d; p.y += p.vy * d; p.z += p.vz * d;
       if (p.y < p.floor) { p.y = p.floor; p.vy *= -0.3; p.vx *= 0.6; p.vz *= 0.6; }
       const k = p.size * Math.min(1, (p.max - p.life) / (p.max * 0.35));
-      this.m.compose(this.v.set(p.x, p.y, p.z), this.q.setFromEuler(this.e.set(p.life * p.spin, p.life * 4, 0)), this.s.set(k, k * 0.7, k));
+      if (p.flat) this.m.compose(this.v.set(p.x, p.y, p.z), this.q.setFromEuler(this.e.set(0, p.spin, 0)), this.s.set(k * 0.75, 0.03, k * 1.3));
+      else this.m.compose(this.v.set(p.x, p.y, p.z), this.q.setFromEuler(this.e.set(p.life * p.spin, p.life * 4, 0)), this.s.set(k, k * 0.7, k));
       this.mesh.setMatrixAt(i, this.m);
     }
     this.mesh.visible = any;

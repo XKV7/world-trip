@@ -20,7 +20,7 @@ test('도중에 새로고침해도 이어하기로 같은 상태가 나온다', 
   const errors = watch(page);
   // 닥치는 대로 사면 드물게(5.6%) 초반에 파산하므로 같은 판이 나오게 난수를 고정한다
   await page.addInitScript(() => { let x = 7; Math.random = () => { x = (x * 48271) % 2147483647; return x / 2147483647; }; });
-  await page.goto('/?q=low&speed=100&debug');
+  await page.goto('/?q=low&speed=100&debug&draw=2');
   await page.getByRole('button', { name: /^한 기기에서 하기/ }).click();
   await page.getByLabel('1번 이름').fill('지민');
   await page.getByRole('button', { name: '시작', exact: true }).click();
@@ -40,7 +40,7 @@ test('도중에 새로고침해도 이어하기로 같은 상태가 나온다', 
 
 test('꾸민 외형이 저장되고 다시 열어도 남아 있다', async ({ page }) => {
   const errors = watch(page);
-  await page.goto('/?q=low&debug');
+  await page.goto('/?q=low&debug&draw=2');
   await page.getByRole('button', { name: /^한 기기에서 하기/ }).click();
   await page.getByRole('button', { name: '나 꾸미기' }).click();
   for (const n of ['펭귄', '포도', '왕관', '튜브', '별']) await page.getByRole('button', { name: n, exact: true }).click();
@@ -53,7 +53,7 @@ test('꾸민 외형이 저장되고 다시 열어도 남아 있다', async ({ pa
 test('Firebase 설정값이 없으면 온라인 버튼은 설정이 필요하다고 알리고 한 기기 모드는 된다', async ({ page }) => {
   const errors = watch(page);
   // 받은 링크로 열어도 처음 화면이 나온다
-  await page.goto('/?q=low&debug&room=ABCDE');
+  await page.goto('/?q=low&debug&draw=2&room=ABCDE');
   const online = page.getByRole('button', { name: /^온라인으로 하기/ });
   await expect(online).toBeDisabled();
   await expect(online).toContainText('설정이 필요하다');

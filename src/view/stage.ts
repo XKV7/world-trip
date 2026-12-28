@@ -39,6 +39,9 @@ export class Stage {
   private raf = 0;
   /** 자동 품질: 느리면 한 단계씩 내린다 */
   autoQuality = true;
+  /** 초당 그리는 횟수 제한. 0이면 제한 없음. GPU 없는 컴퓨터에서 자동 검사할 때만 쓴다 */
+  drawLimit = 0;
+  private drawn = 0;
   onQuality: (q: Quality) => void = () => {};
   private look3: Shown | null = null;
 
@@ -206,6 +209,8 @@ export class Stage {
     Token.view = this.rig.azimuth;
     for (const t of this.tokens) t.update(dt);
     this.onFrame(dt);
+    if (this.drawLimit && now - this.drawn < 1000 / this.drawLimit) return;
+    this.drawn = now;
     if (this.look3) {
       this.look3.onFrame(dt, this.canvas.clientWidth, this.canvas.clientHeight);
       this.renderer.render(this.look3.scene, this.look3.cam);

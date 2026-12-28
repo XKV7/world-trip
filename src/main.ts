@@ -19,6 +19,7 @@ const forced = query.get('q') as Quality | null;
 const stage = new Stage(canvas, forced ?? (settings.quality === 'auto' ? guessQuality() : settings.quality));
 stage.autoQuality = !forced && settings.quality === 'auto';
 stage.setReduced(settings.reduced);
+if (query.has('debug')) stage.drawLimit = Number(query.get('draw')) || 0;
 if (query.has('speed')) saveSettings({ speed: Number(query.get('speed')) as 1 | 2 | 4 });
 initPhysics().catch(() => { /* 던질 때 다시 받는다 */ });
 sound.sfxOn = settings.sfx;

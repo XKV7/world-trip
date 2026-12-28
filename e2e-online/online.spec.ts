@@ -2,7 +2,8 @@ import { type BrowserContext, expect, type Page, test } from '@playwright/test';
 import type { OnlineSession } from '../src/net/online';
 import { step, watch } from '../e2e/play';
 
-const Q = 'q=low&speed=100&debug';
+// 상태가 맞는지 보는 검사라 3D는 초당 2번만 그린다
+const Q = 'q=low&speed=100&debug&draw=2';
 const S = (): OnlineSession => (window as unknown as { __trip: { session: OnlineSession } }).__trip.session;
 const evalS = <T>(p: Page, f: string): Promise<T> => p.evaluate(`((s) => ${f})((${S.toString()})())`) as Promise<T>;
 const version = (p: Page): Promise<number> => evalS(p, 's ? s.version : 0');
@@ -160,8 +161,6 @@ test('24시간 지난 방은 새 방을 만들 때 치우고, 만료됐다고 �
   // 내 방의 날짜를 옛날로 바꾸고 다시 열면 만료 안내가 나온다
   await put(`rooms/${code}/meta/created`, old);
   await page.reload();
-  const t0 = Date.now();
-  await expect(page.getByRole('alert')).toContainText('만료된 방', { timeout: 20_000 });
-  console.log('만료 안내까지', Date.now() - t0, 'ms');
+  await expect(page.getByRole('alert')).toContainText('만료된 방');
   expect(errors.filter((e) => !/PERMISSION_DENIED|permission_denied/.test(e))).toEqual([]);
 });

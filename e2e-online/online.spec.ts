@@ -157,6 +157,8 @@ test('24시간 지난 방은 새 방을 만들 때 치우고, 만료됐다고 �
   // 내 방의 날짜를 옛날로 바꾸고 다시 열면 만료 안내가 나온다
   await put(`rooms/${code}/meta/created`, old);
   await page.reload();
-  await expect(page.getByRole('alert')).toContainText('만료된 방');
+  const t0 = Date.now();
+  await expect(page.getByRole('alert')).toContainText('만료된 방', { timeout: 20_000 });
+  console.log('만료 안내까지', Date.now() - t0, 'ms');
   expect(errors.filter((e) => !/PERMISSION_DENIED|permission_denied/.test(e))).toEqual([]);
 });

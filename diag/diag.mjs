@@ -2,11 +2,15 @@ import { chromium } from '@playwright/test';
 import os from 'node:os';
 console.log('cpu', os.cpus().length, os.cpus()[0].model, 'mem', Math.round(os.totalmem() / 1e9), 'GB');
 const gl = ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'];
+const Q = 'q=low&debug&draw=2';
 const cases = [
-  ['기본', { args: gl }, {}, 'q=low&debug&draw=2'],
-  ['창 640x400', { args: gl }, { viewport: { width: 640, height: 400 } }, 'q=low&debug&draw=2'],
-  ['전체 그리기', { args: gl }, {}, 'q=low&debug'],
-  ['인자 없음', {}, {}, 'q=low&debug&draw=2'],
+  ['인자 없음 1', {}, {}, Q],
+  ['인자 셋', { args: gl }, {}, Q],
+  ['인자 없음 2', {}, {}, Q],
+  ['angle만', { args: [gl[0]] }, {}, Q],
+  ['unsafe만', { args: [gl[1]] }, {}, Q],
+  ['blocklist만', { args: [gl[2]] }, {}, Q],
+  ['인자 없음, 전체 그리기', {}, {}, 'q=low&debug'],
 ];
 for (const [n, l, c, q] of cases) {
   const b = await chromium.launch(l);
@@ -25,5 +29,5 @@ for (const [n, l, c, q] of cases) {
   const info = await p.evaluate(() => { const g = document.createElement('canvas').getContext('webgl2'); const e = g?.getExtension('WEBGL_debug_renderer_info'); return g?.getParameter(e.UNMASKED_RENDERER_WEBGL); });
   const c0 = Date.now(); await b.close();
   console.log(`\n== ${n} | load ${load} 버튼 ${btn} (3초 대기 뒤 ${idle}) | 새로고침 ${rel} 버튼 ${rel2} | 닫기 ${Date.now() - c0}\n${info}`);
-  for (const [k, v] of [...self].sort((a, b) => b[1] - a[1]).slice(0, 9)) console.log('  ', v.toFixed(0).padStart(6), 'ms', k);
+  if (0) for (const [k, v] of [...self].sort((a, b) => b[1] - a[1]).slice(0, 9)) console.log('  ', v.toFixed(0).padStart(6), 'ms', k);
 }

@@ -1,11 +1,11 @@
 import * as THREE from 'three';
-import { FRAME, OUT_H, OUT_W, TILE_TOP } from './layout';
+import { BOARD_BOX as BB, TILE_TOP } from './layout';
 
 export type CamMode = 'full' | 'follow' | 'dice';
 export interface Insets { top: number; right: number; bottom: number; left: number }
 
 const FOV = 32;
-const corners = [-1, 1].flatMap((x) => [-1, 1].map((z) => new THREE.Vector3((x * (OUT_W + FRAME * 2)) / 2, TILE_TOP, (z * (OUT_H + FRAME * 2)) / 2)));
+const corners = [BB.x0, BB.x1].flatMap((x) => [BB.z0, BB.z1].map((z) => new THREE.Vector3(x, TILE_TOP, z)));
 
 /** 세 가지 시점 + 손으로 돌리기와 확대 */
 export class CameraRig {

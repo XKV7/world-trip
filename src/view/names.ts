@@ -32,30 +32,30 @@ class Atlas {
   }
   /** 세로쓰기 */
   down(text: string, color: string): Cell {
-    const s = 62;
+    const s = 48;
     const chars = [...text.replace(' ', '')];
     const { x, y, c } = this.cell(s + 6, chars.length * s);
     this.g.fillStyle = color;
-    this.g.font = `${/[A-Z]/.test(text) ? 54 : 60}px ${FONT}`;
+    this.g.font = `${/[A-Z]/.test(text) ? 42 : 47}px ${FONT}`;
     chars.forEach((ch, i) => this.g.fillText(ch, x + s / 2 + 3, y + s * (i + 0.54)));
     return c;
   }
   across(text: string, color: string, back = ''): Cell {
     const g = this.g;
-    g.font = `60px ${FONT}`;
-    const pad = back ? 26 : 4;
+    g.font = `47px ${FONT}`;
+    const pad = back ? 21 : 3;
     const w = Math.ceil(g.measureText(text).width) + pad * 2;
-    const h = back ? 84 : 68;
+    const h = back ? 66 : 54;
     const { x, y, c } = this.cell(w, h);
     if (back) {
       g.fillStyle = back;
       g.beginPath();
-      g.roundRect(x, y, w, h, 18);
+      g.roundRect(x, y, w, h, 15);
       g.fill();
       g.strokeStyle = 'rgba(255,248,234,.85)';
-      g.lineWidth = 5;
+      g.lineWidth = 4;
       g.beginPath();
-      g.roundRect(x + 4, y + 4, w - 8, h - 8, 14);
+      g.roundRect(x + 4, y + 4, w - 8, h - 8, 11);
       g.stroke();
     }
     g.fillStyle = color;
@@ -133,7 +133,11 @@ export class Names {
       const flat = side || p.corner;
       const c = flat ? this.flats[t] : this.downs[t];
       const small = BOARD[t].kind === 'city' ? 1 : 0.86;
-      const room = FRAME - 0.2;
+      const frame = o.x ? (o.x > 0 ? FRAME.e : FRAME.w) : o.z > 0 ? FRAME.s : FRAME.n;
+      // 건물 뒤에 놓이는 쪽은 건물 높이만큼 더 띄운다
+      const far = o.x * d.x + o.z * d.z < -0.5;
+      const gap = p.corner ? 0.1 : far ? Math.max(0.12, frame - 2.1) : side ? 0.42 : 0.12;
+      const room = frame - gap - 0.32;
       // 비스듬히 보면 눌려 보이므로 화면 세로 방향을 조금 늘린다
       let w: number;
       let h: number;
@@ -148,7 +152,7 @@ export class Names {
       }
       // 칸에 붙여 놓는다
       const len = side && !p.corner ? w : h;
-      const off = DEPTH / 2 + 0.1 + len / 2;
+      const off = DEPTH / 2 + gap + len / 2;
       quad(c, p.x + o.x * off, 0.012, p.z + o.z * off, w, h);
     }
     REGION_TILES.forEach((tiles, i) => {

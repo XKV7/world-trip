@@ -3,7 +3,7 @@ import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeom
 import { BOARD, CITIES, SIZE } from '../data/board';
 import { isDark } from '../engine/calc';
 import type { GameState } from '../engine/types';
-import { DEPTH, FRAME, IN_H, IN_W, OUT_H, OUT_W, PLACES, TILE_TOP } from './layout';
+import { BOARD_BOX as BB, DEPTH, IN_H, IN_W, PLACES, TILE_TOP } from './layout';
 import { barricadeModel, block, emptyLot, flagCloth, flagPole, hotel, LANDMARKS, mineModel, villa } from './models';
 import { CREAM, KIND_COLORS, REGION_COLORS, SEATS } from './palette';
 import { canvasTexture, ICON_NAMES, iconAtlas, iconOf, seatPattern, woodTexture, worldTexture } from './textures';
@@ -87,8 +87,8 @@ export class BoardView {
     desk.receiveShadow = true;
     g.add(desk);
     // 보드 몸통과 트레이 바닥
-    const base = new THREE.Mesh(new RoundedBoxGeometry(OUT_W + FRAME * 2, 0.75, OUT_H + FRAME * 2, 3, 0.3), mat({ color: '#f1dcb0', roughness: 0.6 }));
-    base.position.y = -0.375;
+    const base = new THREE.Mesh(new RoundedBoxGeometry(BB.x1 - BB.x0, 0.75, BB.z1 - BB.z0, 3, 0.3), mat({ color: '#f1dcb0', roughness: 0.6 }));
+    base.position.set((BB.x0 + BB.x1) / 2, -0.375, (BB.z0 + BB.z1) / 2);
     base.castShadow = base.receiveShadow = true;
     g.add(base);
     const floor = new THREE.Mesh(new THREE.PlaneGeometry(IN_W, IN_H), mat({ map: worldTexture(mapSize), roughness: 0.85 }));
@@ -199,7 +199,7 @@ export class BoardView {
     const s = spot(t);
     const y = TILE_TOP + 0.03 + lift;
     const region = BOARD[t].region;
-    m4.compose(v3.set(s.x, y, s.z), qt.setFromAxisAngle(v3.set(0, 0, 1), tilt), s3.set(1.18 * scale, 1.34 * scale, 1.18 * scale).clone());
+    m4.compose(v3.set(s.x, y, s.z), qt.setFromAxisAngle(v3.set(0, 0, 1), tilt), s3.set(1.18 * scale, 1.25 * scale, 1.18 * scale).clone());
     m4.setPosition(s.x, y, s.z);
     this.homes.forEach((h, i) => h.set(t, i + 1 === lvl ? m4 : null));
     this.lots.set(t, lvl === 0 && this.look[t].owner >= 0 && BOARD[t].kind === 'city' ? m4 : null);

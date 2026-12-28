@@ -192,7 +192,10 @@ export class GameScreen {
       el.hidden = !p.ok;
       if (!p.ok) continue;
       const toll = s.owner[t] >= 0 ? tollOf(s, t) : 0;
-      const text = BOARD[t].name + (s.owner[t] >= 0 ? `\n${won(toll)}` : BOARD[t].price ? `\n${BOARD[t].price}` : '');
+      // 이름은 보드에 인쇄돼 있으니 금액만. 고른 칸은 이름까지
+      const cost = s.owner[t] >= 0 ? `통행료 ${won(toll)}` : BOARD[t].price ? won(BOARD[t].price) : '';
+      const text = t === this.selected ? BOARD[t].name + (cost ? `\n${cost}` : '') : cost;
+      if (!text) { el.hidden = true; continue; }
       if (el.textContent !== text) { el.textContent = text; el.classList.toggle('owned', s.owner[t] >= 0); }
       el.style.transform = `translate(-50%,0) translate(${p.x.toFixed(1)}px,${p.y.toFixed(1)}px)`;
     }

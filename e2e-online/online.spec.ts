@@ -119,6 +119,7 @@ test('방 만들기, 코드 입장, 새로고침 복귀, 중복 전송, 방장 �
   await playUntil([a, b], async () => (await round(b)) >= r1 + 1, 60_000);
   await same([a, b]);
   expect(errors.flat().filter((e) => !/PERMISSION_DENIED|permission_denied/.test(e))).toEqual([]);
+  await Promise.all([ca.close(), cb.close()]);
 });
 
 test('네 명이 링크로 모여 함께 하고, 다섯 번째는 못 들어온다', async ({ browser }) => {
@@ -140,6 +141,8 @@ test('네 명이 링크로 모여 함께 하고, 다섯 번째는 못 들어온�
   await playUntil(pages, async () => (await round(pages[0])) >= 3, 120_000);
   await same(pages);
   expect(errors.flat().filter((e) => !/PERMISSION_DENIED|permission_denied/.test(e))).toEqual([]);
+  // 닫지 않으면 뒤이은 검사 동안에도 3D를 계속 그려 느려진다
+  await Promise.all(pages.map((p) => p.context().close()));
 });
 
 test('24시간 지난 방은 새 방을 만들 때 치우고, 만료됐다고 알린다', async ({ page, request }) => {

@@ -256,3 +256,20 @@ body[data-dress] .home { visibility: hidden; }
   .moves { top: 10px; bottom: auto; left: 8px; right: 8px; max-width: none; justify-content: center; } .moves .btn { padding: 4px 9px; font-size: 13px; }
 }
 .face { flex: none; padding: 0; width: 48px; height: 48px; border: 2px solid var(--line); border-radius: 12px; overflow: hidden; background: #f7e2b8; display: block; } button.face:hover { border-color: var(--orange); } .face img { display: block; width: 100%; height: 100%; }
+
+/* 온라인 */
+.wait { display: flex; align-items: center; gap: 12px; justify-content: center; min-height: 48px; font-weight: 600; }
+.roomcode { display: flex; align-items: center; gap: 8px; background: var(--ink); color: var(--paper); border-radius: 12px; padding: 8px 10px 8px 16px; }
+.roomcode > span { flex: 1; display: grid; }
+.roomcode small { color: #b9d6d5; font-size: 13px; }
+.roomcode b { font-family: var(--head); font-weight: 400; font-size: 30px; letter-spacing: .1em; line-height: 1.1; user-select: all; }
+.codein { text-transform: uppercase; letter-spacing: .12em; font-weight: 700; }
+.codein::placeholder { letter-spacing: 0; font-weight: 400; }
+.seat .who small { color: #6d6a5c; font-size: 13px; }
+.seat.empty { min-height: 48px; color: #6d6a5c; }
+.nomark { width: 20px; height: 20px; border: 2px dashed var(--line); border-radius: 5px; }
+.tagchip { background: var(--orange); color: #2b1500; border-radius: 6px; padding: 3px 8px; font-size: 13px; font-weight: 700; white-space: nowrap; }
+.warn { color: var(--bad); font-weight: 600; }
+.unlinked::after { content: '연결이 끊겼다. 다시 잇는 중'; position: fixed; left: 50%; top: 42%; transform: translateX(-50%); background: var(--ink); color: var(--paper); padding: 12px 20px; border-radius: 12px; font-weight: 700; box-shadow: var(--shadow); pointer-events: none; z-index: 50; }
+.roomcode .btn { color: var(--ink); }
+.lobby .seat .btn.main { padding-inline: 14px; white-space: nowrap; }

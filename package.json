@@ -12,7 +12,9 @@
     "balance": "tsx scripts/balance.ts",
     "ai-match": "tsx scripts/ai-match.ts",
     "e2e": "playwright test",
-    "test:rules": "npx -y firebase-tools@16 emulators:exec --project demo-world-trip --only database \"vitest run -c vitest.rules.config.ts\""
+    "test:rules": "npx -y firebase-tools@16 emulators:exec --project demo-world-trip --only database \"vitest run -c vitest.rules.config.ts\"",
+    "build:emulator": "vite build --mode emulator --outDir dist-emulator",
+    "e2e:online": "npm run build:emulator && npx -y firebase-tools@16 emulators:exec --project demo-world-trip --only auth,database \"playwright test -c playwright.online.config.ts\""
   },
   "dependencies": {
     "@dimforge/rapier3d-compat": "^0.21.0",

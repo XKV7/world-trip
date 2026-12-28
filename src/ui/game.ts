@@ -30,6 +30,7 @@ export class GameScreen {
   private labels = h('div', { class: 'labels', 'aria-hidden': 'true' });
   private pool: HTMLElement[] = [];
   private selected = -1;
+  private role = '';
   private skipBtn!: HTMLButtonElement;
   private aiTurn = 0;
   private camBtns = new Map<CamMode, HTMLButtonElement>();
@@ -44,7 +45,7 @@ export class GameScreen {
     document.body.dataset.screen = 'game';
 
     session.onStep = (s) => { this.queue.push(s); void this.pump(); };
-    session.onSeats = () => { this.hud.syncSeats(); if (!this.playing) this.decide(); };
+    session.onSeats = () => { this.syncLink(); if (!this.playing) this.decide(false); };
     session.onNotice = (t) => this.hud.log(t);
     session.onRestart = () => { if (!this.dead) this.begin(); };
     this.hud.onPlayer = (i) => { this.hud.playerSheet(this.shown, i, session.controls(i), () => {}); };
@@ -66,7 +67,7 @@ export class GameScreen {
     this.shown = this.session.state;
     this.root.querySelector('.result')?.remove();
     this.hud.build();
-    this.hud.syncSeats();
+    this.syncLink();
     this.stage.setTokens(this.session.seats.map((s) => s.look));
     this.stage.dice.hide();
     this.stage.tokens.forEach((t, i) => t.put(this.shown.players[i].pos));
@@ -153,13 +154,24 @@ export class GameScreen {
     if (!this.dead) this.decide();
   }
 
+  private syncLink(): void {
+    this.hud.syncSeats();
+    this.root.classList.toggle('unlinked', !this.session.linked);
+  }
+
   /** 지금 누가 무엇을 해야 하는지 보여준다 */
-  private decide(): void {
+  private decide(fresh = true): void {
     const s = this.session.state;
+    // 접속 표시만 바뀐 것이면 고르던 창을 그대로 둔다
+    const seatNow = s.over ? -1 : actor(s);
+    const role = s.over ? `over${this.session.canRestart()}` : `${seatNow}|${this.session.controls(seatNow)}|${this.session.drives(seatNow)}`;
+    if (!fresh && role === this.role) return;
+    this.role = role;
     const turn = ++this.aiTurn;
     if (s.over) {
       this.prompt.clear();
-      if (!this.root.querySelector('.result')) showResult(this.root, this.session, this.stage, () => this.leave());
+      this.root.querySelector('.result')?.remove();
+      showResult(this.root, this.session, this.stage, () => this.leave());
       return;
     }
     const seat = actor(s);
@@ -216,6 +228,7 @@ export class GameScreen {
     this.stage.onFrame = () => {};
     this.stage.onPick = () => {};
     this.prompt.clear();
+    this.root.classList.remove('unlinked');
     this.session.leave();
     this.exit();
   }

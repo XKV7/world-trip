@@ -1,0 +1,162 @@
+import { type BrowserContext, expect, type Page, test } from '@playwright/test';
+import type { OnlineSession } from '../src/net/online';
+import { step, watch } from '../e2e/play';
+
+const Q = 'q=low&speed=100&debug';
+const S = (): OnlineSession => (window as unknown as { __trip: { session: OnlineSession } }).__trip.session;
+const evalS = <T>(p: Page, f: string): Promise<T> => p.evaluate(`((s) => ${f})((${S.toString()})())`) as Promise<T>;
+const version = (p: Page): Promise<number> => evalS(p, 's ? s.version : 0');
+const round = (p: Page): Promise<number> => evalS(p, 's.state.round');
+
+async function create(p: Page, name: string): Promise<string> {
+  await p.goto(`/?${Q}`);
+  await p.getByRole('button', { name: '온라인으로 하기' }).click();
+  await p.getByLabel('내 이름').fill(name);
+  await p.getByRole('button', { name: '새 방 만들기' }).click();
+  await expect(p.locator('.roomcode b')).toHaveText(/^[A-HJ-NP-Z2-9]{5}$/);
+  return (await p.locator('.roomcode b').textContent())!;
+}
+async function joinByCode(p: Page, name: string, code: string): Promise<void> {
+  await p.goto(`/?${Q}`);
+  await p.getByRole('button', { name: '온라인으로 하기' }).click();
+  await p.getByLabel('내 이름').fill(name);
+  await p.getByLabel('방 코드').fill(code.toLowerCase());
+  await p.getByRole('button', { name: '들어가기' }).click();
+}
+async function joinByLink(p: Page, name: string, code: string): Promise<void> {
+  await p.goto(`/?${Q}&room=${code}`);
+  await p.getByLabel('내 이름').fill(name);
+  await p.getByRole('button', { name: '들어가기' }).click();
+}
+/** 화면의 버튼을 눌러 조건이 될 때까지 진행한다 */
+async function playUntil(pages: Page[], ok: () => Promise<boolean>, ms: number): Promise<void> {
+  const end = Date.now() + ms;
+  while (Date.now() < end) {
+    if (await ok()) return;
+    for (const p of pages) await step(p);
+    await pages[0].waitForTimeout(30);
+  }
+  throw new Error('시간 안에 끝나지 않았다');
+}
+/** 진행을 멈추고 모든 화면의 번호와 상태가 같은지 본다 */
+async function same(pages: Page[]): Promise<void> {
+  await expect(async () => {
+    const all = await Promise.all(pages.map((p) => evalS<string>(p, 's.version + JSON.stringify(s.state)')));
+    for (const a of all) expect(a).toBe(all[0]);
+    // 사람 차례에서 멈춰 있어야 비교가 뜻이 있다
+    const [v1] = await Promise.all([version(pages[0]), pages[0].waitForTimeout(500)]);
+    expect(await version(pages[0])).toBe(v1);
+  }).toPass({ timeout: 30_000 });
+}
+
+test('방 만들기, 코드 입장, 새로고침 복귀, 중복 전송, 방장 이탈과 승계, 복귀', async ({ browser }) => {
+  const [ca, cb]: BrowserContext[] = [await browser.newContext(), await browser.newContext()];
+  let a = await ca.newPage();
+  const b = await cb.newPage();
+  const errors = [watch(a), watch(b)];
+  const code = await create(a, '하나');
+  await joinByCode(b, '두리', code);
+  await expect(a.locator('.lobby')).toContainText('두리');
+  await a.getByRole('button', { name: 'AI 넣기' }).first().click();
+  await expect(b.locator('.lobby')).toContainText('민트');
+  await a.getByRole('button', { name: '3명으로 시작' }).click();
+  await expect(a.locator('.players')).toContainText('두리');
+  await expect(b.locator('.players')).toContainText('하나');
+
+  // 몇 라운드 진행하고 비교
+  await playUntil([a, b], async () => (await round(a)) >= 3, 60_000);
+  await same([a, b]);
+
+  // 한쪽 새로고침: 이름을 다시 묻지 않고 같은 자리로 돌아온다
+  await b.reload();
+  await expect(b.locator('.players')).toContainText('두리', { timeout: 20_000 });
+  expect(await evalS(b, 's.controls(1)')).toBe(true);
+  await same([a, b]);
+  await playUntil([a, b], async () => (await round(a)) >= 4, 60_000);
+
+  // 같은 쓰기를 두 번 보내도 한 번만 적용된다
+  await same([a, b]);
+  const mover = (await a.locator('.dock button, .overlay:not([hidden]) button').count()) ? a : b;
+  const before = await version(mover);
+  const results = await mover.evaluate(async () => {
+    const s = (window as unknown as { __trip: { session: OnlineSession } }).__trip.session;
+    const raw = s.room.write.bind(s.room);
+    const out: string[] = [];
+    let first: Promise<void> = Promise.resolve();
+    // 화면이 보내는 바로 그 묶음을 가로채 두 번 보낸다
+    s.room.write = (p) => {
+      s.room.write = raw;
+      first = raw(p);
+      first.then(() => out.push('ok'), () => out.push('거부'));
+      raw(p).then(() => out.push('ok'), () => out.push('거부'));
+      return first;
+    };
+    const { legal } = (window as unknown as { __trip: { legal: (s: OnlineSession) => unknown[] } }).__trip;
+    s.submit(legal(s)[0] as never);
+    for (let i = 0; i < 100 && out.length < 2; i++) await new Promise((r) => setTimeout(r, 50));
+    return out;
+  });
+  expect(results).toEqual(['ok', '거부']);
+  await expect.poll(() => version(mover === a ? b : a)).toBeGreaterThan(before);
+  await same([a, b]);
+
+  // 방장이 나가면 남은 사람이 이어받아 AI를 돌리고, 60초 뒤에는 방장 자리도 AI가 대신한다
+  await a.close();
+  await expect.poll(() => evalS(b, 's.room.isHost'), { timeout: 20_000 }).toBe(true);
+  await expect(b.locator('.ptag.offline')).toContainText('하나');
+  const r0 = await round(b);
+  await playUntil([b], async () => (await evalS<boolean>(b, 's.seats[0].standIn')) && (await round(b)) >= r0 + 2, 120_000);
+
+  // 돌아오면 자리를 돌려받는다
+  a = await ca.newPage();
+  errors.push(watch(a));
+  await a.goto(`/?${Q}&room=${code}`);
+  await expect(a.locator('.players')).toContainText('하나', { timeout: 20_000 });
+  await expect(b.locator('.ptag.offline')).toHaveCount(0);
+  expect(await evalS(b, 's.seats[0].standIn')).toBe(false);
+  expect(await evalS(a, 's.controls(0)')).toBe(true);
+  const r1 = await round(b);
+  await playUntil([a, b], async () => (await round(b)) >= r1 + 1, 60_000);
+  await same([a, b]);
+  expect(errors.flat().filter((e) => !/PERMISSION_DENIED|permission_denied/.test(e))).toEqual([]);
+});
+
+test('네 명이 링크로 모여 함께 하고, 다섯 번째는 못 들어온다', async ({ browser }) => {
+  const names = ['가람', '나래', '다온', '라온'];
+  const pages = await Promise.all(names.map(async () => (await browser.newContext({ viewport: { width: 700, height: 420 } })).newPage()));
+  const errors = pages.map(watch);
+  const code = await create(pages[0], names[0]);
+  for (let i = 1; i < 4; i++) {
+    await joinByLink(pages[i], names[i], code);
+    await expect(pages[0].locator('.lobby')).toContainText(names[i]);
+  }
+  const fifth = await (await browser.newContext()).newPage();
+  await joinByLink(fifth, '마루', code);
+  await expect(fifth.getByRole('alert')).toContainText('들어갈 수 없다');
+  await fifth.close();
+  await pages[0].getByRole('button', { name: '4명으로 시작' }).click();
+  for (const p of pages) for (const n of names) await expect(p.locator('.players')).toContainText(n, { timeout: 20_000 });
+  for (let i = 0; i < 4; i++) for (let k = 0; k < 4; k++) expect(await evalS(pages[i], `s.controls(${k})`)).toBe(i === k);
+  await playUntil(pages, async () => (await round(pages[0])) >= 3, 120_000);
+  await same(pages);
+  expect(errors.flat().filter((e) => !/PERMISSION_DENIED|permission_denied/.test(e))).toEqual([]);
+});
+
+test('24시간 지난 방은 새 방을 만들 때 치우고, 만료됐다고 알린다', async ({ page, request }) => {
+  const errors = watch(page);
+  const url = (p: string): string => `http://127.0.0.1:9000/${p}.json?ns=demo-world-trip-default-rtdb`;
+  const headers = { Authorization: 'Bearer owner' };
+  const put = (p: string, data: unknown): Promise<unknown> => request.put(url(p), { headers, data: JSON.stringify(data) });
+  const old = Date.now() - 3 * 86_400_000;
+  const day = Math.floor(old / 86_400_000);
+  await put('rooms/ZZZZZ', { meta: { host: 'gone', seat: 's0', status: 'playing', mode: 'r30', created: old }, players: { s0: { uid: 'gone', name: '옛날', look: '0,0,0,0,0', online: false, left: old } } });
+  await put(`index/${day}/ZZZZZ`, true);
+  const code = await create(page, '하나');
+  await expect.poll(async () => (await request.get(url('rooms/ZZZZZ'), { headers })).json(), { timeout: 15_000 }).toBeNull();
+  await expect.poll(async () => (await request.get(url(`index/${day}`), { headers })).json()).toBeNull();
+  // 내 방의 날짜를 옛날로 바꾸고 다시 열면 만료 안내가 나온다
+  await put(`rooms/${code}/meta/created`, old);
+  await page.reload();
+  await expect(page.getByRole('alert')).toContainText('만료된 방');
+  expect(errors.filter((e) => !/PERMISSION_DENIED|permission_denied/.test(e))).toEqual([]);
+});

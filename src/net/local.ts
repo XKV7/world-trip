@@ -10,6 +10,7 @@ export interface LocalSave { seats: Seat[]; state: GameState }
 export class LocalSession implements Session {
   readonly kind = 'local';
   readonly code = '';
+  readonly linked = true;
   onStep: (s: Step) => void = () => {};
   onSeats: () => void = () => {};
   onNotice: (t: string) => void = () => {};

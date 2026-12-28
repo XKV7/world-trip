@@ -19,6 +19,8 @@ export interface Session {
   readonly code: string;
   seats: Seat[];
   state: GameState;
+  /** 서버와 이어져 있는가 (로컬은 항상 true) */
+  readonly linked: boolean;
   onStep: (s: Step) => void;
   onSeats: () => void;
   onNotice: (text: string) => void;

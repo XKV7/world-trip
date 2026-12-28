@@ -2,6 +2,7 @@ import { GAME_NAME } from '../data/names';
 import { MODES, type ModeId } from '../data/balance';
 import { CHARACTERS, fixLook, type Look, randomLook } from '../data/looks';
 import { LocalSession } from '../net/local';
+import { cleanCode, onlineReady } from '../net/config';
 import type { AiLevel, Seat, Session } from '../net/session';
 import type { Stage } from '../view/stage';
 import { btn, h } from './dom';
@@ -34,7 +35,10 @@ export const face = (stage: Stage, look: Look, onclick: (() => void) | null, nam
 };
 
 export class Home {
-  constructor(private root: HTMLElement, private stage: Stage, private play: (s: Session) => void) { this.main(); }
+  constructor(private root: HTMLElement, private stage: Stage, private play: (s: Session) => void) {
+    const code = cleanCode(new URLSearchParams(location.search).get('room') ?? '');
+    if (code.length === 5 && onlineReady) this.online(code); else this.main();
+  }
 
   main(): void {
     document.body.dataset.screen = 'home';
@@ -45,7 +49,16 @@ export class Home {
       h('div', { class: 'panel homecard' },
         save ? btn([h('b', {}, '이어하기'), h('small', {}, `${save.state.round}라운드 · ${save.seats.map((s) => s.name).join(', ')}`)], () => this.play(new LocalSession(save.seats, save.state)), 'main wide two') : null,
         btn('한 기기에서 하기', () => this.local(), save ? 'wide' : 'main wide'),
+        btn(onlineReady ? '온라인으로 하기' : [h('b', {}, '온라인으로 하기'), h('small', {}, 'Firebase 설정이 필요하다. README의 "온라인 켜기"를 본다')], () => this.online(''), onlineReady ? 'wide' : 'wide two', { disabled: !onlineReady }),
         btn('설정', () => this.root.append(menuPanel(this.stage, () => {}, null)), 'ghost wide'))));
+  }
+
+  /** Firebase는 온라인을 고를 때만 받는다 */
+  private online(code: string): void {
+    document.body.dataset.screen = 'home';
+    this.stage.rig.set('full');
+    this.root.replaceChildren(h('div', { class: 'home' }, h('div', { class: 'panel homecard wait' }, h('span', { class: 'dots', 'aria-hidden': 'true' }), '온라인 준비 중')));
+    import('./online').then((m) => new m.Online(this.root, this.stage, this.play, () => this.main(), code), () => this.main());
   }
 
   private local(): void {

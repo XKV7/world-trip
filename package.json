@@ -11,7 +11,8 @@
     "test": "vitest run",
     "balance": "tsx scripts/balance.ts",
     "ai-match": "tsx scripts/ai-match.ts",
-    "e2e": "playwright test"
+    "e2e": "playwright test",
+    "test:rules": "npx -y firebase-tools@16 emulators:exec --project demo-world-trip --only database \"vitest run -c vitest.rules.config.ts\""
   },
   "dependencies": {
     "@dimforge/rapier3d-compat": "^0.21.0",
@@ -21,6 +22,7 @@
     "three": "^0.188.0"
   },
   "devDependencies": {
+    "@firebase/rules-unit-testing": "^6.0.0",
     "@playwright/test": "^1.63.0",
     "@types/node": "^26.6.12",
     "@types/three": "^0.188.0",

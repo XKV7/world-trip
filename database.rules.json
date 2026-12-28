@@ -1,0 +1,82 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+
+    // 만료된 방을 찾기 위한 날짜별 목록(1970년부터 센 날 수). 그제 이전 날짜만 읽을 수 있어 살아 있는 방의 코드를 훑어볼 수 없다.
+    "index": {
+      "$day": {
+        ".read": "auth != null && $day.length == 5 && $day != ((now - now % 86400000) / 86400000) + '' && $day != ((now - now % 86400000) / 86400000 - 1) + '' && $day != ((now - now % 86400000) / 86400000 + 1) + ''",
+        "$code": {
+          ".write": "auth != null && ((!data.exists() && newData.val() == true && $day == ((now - now % 86400000) / 86400000) + '' && newData.parent().parent().parent().child('rooms/' + $code + '/meta/host').val() == auth.uid) || (!newData.exists() && !root.child('rooms/' + $code + '/meta/created').exists()) || (!newData.exists() && root.child('rooms/' + $code + '/meta/created').val() < now - 86400000))"
+        }
+      }
+    },
+
+    "rooms": {
+      "$code": {
+        // 자리에 앉은 사람만 읽는다
+        ".read": "auth != null && (data.child('players/s0/uid').val() == auth.uid || data.child('players/s1/uid').val() == auth.uid || data.child('players/s2/uid').val() == auth.uid || data.child('players/s3/uid').val() == auth.uid)",
+        // 24시간 지난 방은 누구나 지울 수 있다. 그 밖에는 아래 항목별 규칙을 따른다
+        ".write": "auth != null && data.exists() && !newData.exists() && data.child('meta/created').val() < now - 86400000",
+        ".validate": "$code.matches(/^[A-HJ-NP-Z2-9]{5}$/)",
+
+        "meta": {
+          // 만들기 / 방장이 옵션과 상태를 바꾸기 / 방장이 끊겼을 때 다른 참가자가 이어받기
+          ".write": "auth != null && newData.exists() && ((!data.exists() && !data.parent().exists() && newData.child('host').val() == auth.uid && newData.child('seat').val() == 's0' && newData.child('status').val() == 'lobby' && newData.child('created').val() == now) || (data.child('host').val() == auth.uid && newData.child('host').val() == auth.uid && newData.child('created').val() == data.child('created').val() && (newData.child('status').val() == data.child('status').val() || (newData.child('status').val() == 'playing' && newData.parent().child('state').exists()))) || (data.parent().child('players/' + data.child('seat').val() + '/online').val() != true && data.parent().child('players/' + newData.child('seat').val() + '/uid').val() == auth.uid && newData.child('host').val() == auth.uid && newData.child('created').val() == data.child('created').val() && newData.child('status').val() == data.child('status').val() && newData.child('mode').val() == data.child('mode').val()))",
+          ".validate": "newData.hasChildren(['host', 'seat', 'status', 'mode', 'created'])",
+          "host": { ".validate": "newData.isString()" },
+          "seat": { ".validate": "newData.isString() && newData.val().matches(/^s[0-3]$/) && newData.parent().parent().child('players/' + newData.val() + '/uid').val() == newData.parent().child('host').val()" },
+          "status": { ".validate": "newData.val() == 'lobby' || newData.val() == 'playing'" },
+          "mode": { ".validate": "newData.val() == 'r30' || newData.val() == 'r15' || newData.val() == 'last'" },
+          "created": { ".validate": "newData.isNumber()" },
+          "$other": { ".validate": false }
+        },
+
+        "players": {
+          "$seat": {
+            // 로비: 빈자리에 앉기, 내 자리 고치기, 일어나기, 방장이 AI를 넣고 빼거나 내보내기
+            ".write": "auth != null && newData.parent().parent().child('meta/status').val() == 'lobby' && (!data.parent().parent().exists() || data.parent().parent().child('meta/created').val() > now - 86400000) && ((!data.exists() && newData.child('uid').val() == auth.uid && !newData.child('ai').exists() && ($seat == 's0' || newData.parent().child('s0/uid').val() != auth.uid) && ($seat == 's1' || newData.parent().child('s1/uid').val() != auth.uid) && ($seat == 's2' || newData.parent().child('s2/uid').val() != auth.uid) && ($seat == 's3' || newData.parent().child('s3/uid').val() != auth.uid)) || (data.child('uid').val() == auth.uid && (!newData.exists() || (newData.child('uid').val() == auth.uid && !newData.child('ai').exists()))) || (data.parent().parent().child('meta/host').val() == auth.uid && (!newData.exists() || ((!data.exists() || data.child('ai').exists()) && newData.child('ai').exists() && !newData.child('uid').exists()))))",
+            ".validate": "$seat.matches(/^s[0-3]$/) && newData.hasChildren(['name', 'look'])",
+            "uid": { ".validate": "newData.val() == auth.uid || newData.val() == data.val()" },
+            "name": { ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 8" },
+            "look": { ".validate": "newData.isString() && newData.val().matches(/^[0-7],[0-9],[0-8],[0-8],[0-4]$/)" },
+            "ai": { ".validate": "newData.val() == 'easy' || newData.val() == 'normal' || newData.val() == 'hard'" },
+            // 접속 표시는 게임 중에도 본인만 바꾼다
+            "online": { ".write": "auth != null && data.parent().child('uid').val() == auth.uid", ".validate": "newData.isBoolean()" },
+            "left": { ".write": "auth != null && data.parent().child('uid').val() == auth.uid", ".validate": "newData.isNumber() && newData.val() <= now" },
+            "$other": { ".validate": false }
+          }
+        },
+
+        "state": {
+          // 시작(방장) / 다음 version을 지금 차례인 사람이 쓰기 / AI 자리나 60초 넘게 끊긴 자리를 방장이 대신 쓰기 / 끝난 판을 방장이 다시 시작
+          ".write": "auth != null && newData.exists() && ((!data.exists() && newData.child('v').val() == 1 && data.parent().child('meta/host').val() == auth.uid) || (data.exists() && newData.child('v').val() == data.child('v').val() + 1 && ((data.child('over').val() != true && newData.child('game').val() == data.child('game').val() && newData.child('order').val() == data.child('order').val() && (data.parent().child('players/' + data.child('actor').val() + '/uid').val() == auth.uid || (data.parent().child('meta/host').val() == auth.uid && (data.parent().child('players/' + data.child('actor').val() + '/ai').exists() || (data.parent().child('players/' + data.child('actor').val() + '/online').val() == false && data.parent().child('players/' + data.child('actor').val() + '/left').val() < now - 60000))))) || (data.child('over').val() == true && newData.child('game').val() == data.child('game').val() + 1 && data.parent().child('meta/host').val() == auth.uid))))",
+          ".validate": "newData.hasChildren(['v', 'game', 'order', 'actor', 'json', 'over']) && newData.parent().child('actions/' + newData.child('v').val() + '/uid').val() == auth.uid",
+          "v": { ".validate": "newData.isNumber()" },
+          "game": { ".validate": "newData.isNumber()" },
+          "order": { ".validate": "newData.isString() && newData.val().matches(/^s[0-3](,s[0-3]){1,3}$/)" },
+          "actor": { ".validate": "newData.isString() && newData.val().matches(/^s[0-3]$/)" },
+          "json": { ".validate": "newData.isString() && newData.val().length < 60000" },
+          "over": { ".validate": "newData.isBoolean()" },
+          "$other": { ".validate": false }
+        },
+
+        "actions": {
+          "$n": {
+            // 한 번 쓴 기록은 고칠 수 없고, 같은 쓰기에서 상태가 바로 그 번호가 되어야 한다
+            ".write": "auth != null && !data.exists() && newData.child('uid').val() == auth.uid && newData.parent().parent().child('state/v').val() + '' == $n && newData.parent().parent().child('state/v').val() != data.parent().parent().child('state/v').val()",
+            ".validate": "newData.hasChildren(['a', 'uid', 'at', 'h'])",
+            "a": { ".validate": "newData.isString() && newData.val().length < 400" },
+            "uid": { ".validate": "newData.isString()" },
+            "at": { ".validate": "newData.val() == now" },
+            "h": { ".validate": "newData.isNumber()" },
+            "$other": { ".validate": false }
+          }
+        },
+
+        "$other": { ".validate": false }
+      }
+    }
+  }
+}

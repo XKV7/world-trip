@@ -124,6 +124,10 @@ export class GameScreen {
     const i: Insets = phone
       ? { top: 118, bottom: Math.min(300, hgt * 0.34), left: 6, right: 6 }
       : { top: hgt < 800 ? 70 : 82, bottom: Math.max(hgt < 800 ? 118 : 150, room), left: 10, right: 10 };
+    // 결과 창이 떠 있으면 남은 자리 가운데에 우승한 말이 오게 한다
+    const end = this.root.querySelector('.result .panel')?.getBoundingClientRect();
+    if (end && phone) Object.assign(i, { top: 60, bottom: hgt - end.top });
+    else if (end) i.right = w - end.left;
     this.stage.rig.setInsets(i);
   };
 
@@ -172,6 +176,7 @@ export class GameScreen {
       this.prompt.clear();
       this.root.querySelector('.result')?.remove();
       showResult(this.root, this.session, this.stage, () => this.leave());
+      this.layout();
       return;
     }
     const seat = actor(s);
@@ -211,7 +216,7 @@ export class GameScreen {
       if (!p.ok) continue;
       const toll = s.owner[t] >= 0 ? tollOf(s, t) : 0;
       // 이름은 보드에 인쇄돼 있으니 금액만. 고른 칸은 이름까지
-      const cost = s.owner[t] >= 0 ? (isDark(s, t) ? '정전' : `통행료 ${won(toll)}`) : BOARD[t].price ? won(BOARD[t].price) : '';
+      const cost = s.owner[t] >= 0 ? (isDark(s, t) ? '정전' : toll ? `통행료 ${won(toll)}` : '통행료 없음') : BOARD[t].price ? won(BOARD[t].price) : '';
       const text = t === this.selected ? BOARD[t].name + (cost ? `\n${cost}` : '') : cost;
       if (!text) { el.hidden = true; continue; }
       if (el.textContent !== text) { el.textContent = text; el.classList.toggle('owned', s.owner[t] >= 0); }

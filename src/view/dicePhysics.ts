@@ -2,7 +2,7 @@
  * 주사위 사전 계산. 화면에 보이기 전에 물리를 끝까지 돌려 궤적을 기록하고,
  * 엔진이 정한 눈이 위로 오도록 숫자 배치를 24가지 회전 중 하나로 돌려놓는다.
  */
-import RAPIER from '@dimforge/rapier3d-compat';
+import type RapierNs from '@dimforge/rapier3d-compat';
 import { Quaternion, Vector3 } from 'three';
 import type { Throw } from '../engine/types';
 import { IN_H, IN_W } from './layout';
@@ -23,8 +23,13 @@ export interface DiceTrack {
   tries: number;
 }
 
+let RAPIER: typeof RapierNs;
 let ready: Promise<void> | null = null;
-export const initPhysics = (): Promise<void> => (ready ??= RAPIER.init());
+/** 물리 엔진은 덩치가 커서(압축 1.7MB) 첫 화면을 띄운 뒤 따로 받는다. 실패하면 다음에 다시 시도한다 */
+export const initPhysics = (): Promise<void> => (ready ??= (async () => {
+  RAPIER = (await import('@dimforge/rapier3d-compat')).default;
+  await RAPIER.init();
+})().catch((e: unknown) => { ready = null; throw e; }));
 
 /** 정육면체의 24가지 회전 */
 export const CUBE_ROTATIONS: readonly Quaternion[] = (() => {

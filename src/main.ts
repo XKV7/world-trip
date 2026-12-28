@@ -20,7 +20,7 @@ const stage = new Stage(canvas, forced ?? (settings.quality === 'auto' ? guessQu
 stage.autoQuality = !forced && settings.quality === 'auto';
 stage.setReduced(settings.reduced);
 if (query.has('speed')) saveSettings({ speed: Number(query.get('speed')) as 1 | 2 | 4 });
-void initPhysics();
+initPhysics().catch(() => { /* 던질 때 다시 받는다 */ });
 sound.sfxOn = settings.sfx;
 sound.bgmOn = settings.bgm;
 addEventListener('pointerdown', () => sound.unlock(), { capture: true });

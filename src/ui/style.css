@@ -273,3 +273,13 @@ body[data-dress] .home { visibility: hidden; }
 .unlinked::after { content: '연결이 끊겼다. 다시 잇는 중'; position: fixed; left: 50%; top: 42%; transform: translateX(-50%); background: var(--ink); color: var(--paper); padding: 12px 20px; border-radius: 12px; font-weight: 700; box-shadow: var(--shadow); pointer-events: none; z-index: 50; }
 .roomcode .btn { color: var(--ink); }
 .lobby .seat .btn.main { padding-inline: 14px; white-space: nowrap; }
+
+/* 결과 창이 뜨면 겹치는 조작 단추를 치운다 */
+body:has(.result) .cams { display: none; }
+@media (max-width: 700px) {
+  body:has(.result) .players, body:has(.result) .tools { display: none; }
+  .result { padding-top: 0; } .result .panel { max-height: 62vh; overflow: auto; overscroll-behavior: contain; }
+  body:not(.peeking):has(.overlay:not([hidden]) .augmodal) :is(.cams, .tools) { visibility: hidden; }
+}
+.result footer { position: sticky; bottom: -18px; margin: 0 -24px -18px; padding: 8px 24px 14px; background: var(--paper); border-radius: 0 0 14px 14px; }
+@media (max-width: 700px) { .result footer { bottom: -12px; margin: 0 -14px -12px; padding: 6px 14px 10px; } }

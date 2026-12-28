@@ -16,7 +16,7 @@ const svg = (tag: string, at: Record<string, string | number>, text = ''): SVGEl
 
 /** 라운드별 총자산. 자리마다 색과 선 모양이 다르고 끝에 이름을 붙인다. */
 function chart(data: number[][], names: string[]): SVGElement {
-  const W = 560, H = 210, L = 44, R = 92, T = 12, B = 26;
+  const W = 560, H = 210, L = 44, R = 92, T = 18, B = 26;
   const max = Math.max(100, ...data.flat());
   const step = [50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000, 50000].find((s) => max / s <= 4) ?? 1e5;
   const x = (i: number): number => L + (data.length < 2 ? 0 : (i / (data.length - 1)) * (W - L - R));
@@ -30,9 +30,10 @@ function chart(data: number[][], names: string[]): SVGElement {
   for (let i = 0; i < data.length; i += every) root.append(svg('text', { x: x(i), y: H - 8, 'text-anchor': 'middle' }, `${i + 1}`));
   const dash = ['', '7 4', '2 4', '10 3 2 3'];
   const ends = names.map((n, s) => ({ n, s, y: y(data[data.length - 1]?.[s] ?? 0) })).sort((a, b) => a.y - b.y);
-  for (let i = 1; i < ends.length; i++) ends[i].y = Math.max(ends[i].y, ends[i - 1].y + 15);
+  for (let i = 1; i < ends.length; i++) ends[i].y = Math.max(ends[i].y, ends[i - 1].y + 16);
   const over = ends.length ? ends[ends.length - 1].y - (H - B) : 0;
   if (over > 0) for (const e of ends) e.y -= over;
+  if (ends.length) ends[0].y = Math.max(ends[0].y, T);
   names.forEach((_, s) => root.append(svg('polyline', {
     points: data.map((r, i) => `${x(i).toFixed(1)},${y(r[s]).toFixed(1)}`).join(' '), fill: 'none', stroke: SEATS[s].color, 'stroke-width': 3, 'stroke-dasharray': dash[s], 'stroke-linejoin': 'round',
   })));

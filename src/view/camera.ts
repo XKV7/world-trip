@@ -92,8 +92,9 @@ export class CameraRig {
       g.target.copy(this.focus);
       g.dist = this.portrait ? 15 : 13.5;
       // 화면 가운데를 HUD 여백만큼 옮긴다
-      const shift = ((this.insets.bottom - this.insets.top) / this.h) * g.dist * Math.tan((FOV / 2) * (Math.PI / 180));
-      g.target.z += shift;
+      const k = (g.dist * Math.tan((FOV / 2) * (Math.PI / 180))) / this.h;
+      g.target.z += (this.insets.bottom - this.insets.top) * k;
+      g.target.x += (this.insets.right - this.insets.left) * k;
     }
     g.az += this.user.az;
     g.pol = Math.max(0.05, Math.min(1.42, g.pol + this.user.pol));

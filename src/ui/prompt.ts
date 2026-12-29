@@ -1,12 +1,12 @@
 /** 선택 창. 규칙 판단은 하지 않고 legalActions가 준 것만 보여준다. */
 import { AUG_BY_ID, TIER_NAMES } from '../data/augments';
-import { BAL } from '../data/balance';
+import { AUG, BAL } from '../data/balance';
 import { BOARD, REGIONS } from '../data/board';
 import { DISRUPTS, NEWS, type DisruptId } from '../data/disrupts';
 import { KEY_BY_ID } from '../data/keys';
 import { KEY_NAME } from '../data/names';
 import {
-  buildCost, hasMonopoly, landCost, passCount, sellGain, takeoverCost, teleportReady, tollOf,
+  buildCost, hasMonopoly, landCost, passCount, sellGain, swapTargets, takeoverCost, teleportReady, tollOf,
 } from '../engine/calc';
 import { actor, diceCount, legalActions, pending } from '../engine/engine';
 import type { Action, GameState, Throw } from '../engine/types';
@@ -72,9 +72,9 @@ export class Prompt {
     const p = s.players[seat];
     switch (t.k) {
       case 'askTurn': this.turn(); return;
-      case 'askSpace': this.tiles('우주여행: 어디로 갈까?', legalActions(s).map((a) => (a as Of<'go'>).tile), (tile) => ({ t: 'go', tile }), null, '여기로 출발'); return;
+      case 'askSpace': this.tiles('우주여행: 어디로 갈까?', legalActions(s).map((a) => (a as Of<'go'>).tile), (tile) => this.act({ t: 'go', tile }), null, '여기로 출발'); return;
       case 'dice': this.dice(t); return;
-      case 'askAug': this.augments(t.choices, t.rerolled, { setup: '시작 증강', pass: '출발 통과 증강', lab: '증강 연구소' }[t.why], seat); return;
+      case 'askAug': this.augments(t.choices, t.rerolled, { setup: '시작 증강', pass: '출발 통과 증강', lab: '증강 연구소', copy: '복제할 증강' }[t.why], seat); return;
       case 'askBuy': {
         const land = landCost(p, t.tile);
         this.lots(t.tile, legalActions(s).filter((a): a is Of<'buy'> => a.t === 'buy').map((a) => a.lvl), (l) => land + buildCost(p, t.tile, 0, l), (lvl) => ({ t: 'buy', lvl }), '살까?', '사지 않기');
@@ -122,8 +122,12 @@ export class Prompt {
           this.choice(`${c.region >= 0 ? REGIONS[c.region] + ' ' : ''}${NEWS[c.id].name}`, NEWS[c.id].text, () => this.act({ t: 'news', i }), 'tall')));
         return;
       case 'askCo':
-        this.tiles('공동 명의로 올릴 상대 도시', legalActions(s).map((a) => (a as Of<'co'>).tile), (tile) => ({ t: 'co', tile }), null, '이 도시로');
+        this.tiles('공동 명의로 올릴 상대 도시', legalActions(s).map((a) => (a as Of<'co'>).tile), (tile) => this.act({ t: 'co', tile }), null, '이 도시로');
         return;
+      case 'askCap':
+        this.tiles('수도로 정할 내 도시', legalActions(s).map((a) => (a as Of<'cap'>).tile), (tile) => this.act({ t: 'cap', tile }), null, '수도로 정하기');
+        return;
+      case 'askSwap': this.swapGive(seat); return;
       default:
     }
   }
@@ -201,7 +205,7 @@ export class Prompt {
     if (legal.some((a) => a.t === 'escape')) side.push(this.choice('탈출권', '바로 풀려나 굴린다', () => this.act({ t: 'escape' })));
     if (teleportReady(s, s.cur)) {
       side.push(this.choice('순간이동', '굴리는 대신 이동', () =>
-        this.tiles('순간이동: 어디로 갈까?', legal.filter((a): a is Of<'teleport'> => a.t === 'teleport').map((a) => a.tile), (tile) => ({ t: 'teleport', tile }), () => this.turnAgain(), '여기로 이동')));
+        this.tiles('순간이동: 어디로 갈까?', legal.filter((a): a is Of<'teleport'> => a.t === 'teleport').map((a) => a.tile), (tile) => this.act({ t: 'teleport', tile }), () => this.turnAgain(), '여기로 이동')));
     }
     const el = this.ticket(`${this.name(s.cur)}의 차례`, notes || `${BOARD[p.pos].name}에서 출발`, side);
     el.classList.add('turn');
@@ -243,30 +247,38 @@ export class Prompt {
       ]);
       return;
     }
-    this.tiles(`${d.name}: 어느 칸에?`, targets.map((a) => a.tile!), (tile) => ({ t: 'card', card, tile }), () => this.turnAgain(), '여기에 쓰기');
+    this.tiles(`${d.name}: 어느 칸에?`, targets.map((a) => a.tile!), (tile) => this.act({ t: 'card', card, tile }), () => this.turnAgain(), '여기에 쓰기');
+  }
+
+  /** 맞교환: 줄 도시, 받을 도시 순서로 고른다 */
+  private swapGive(seat: number): void {
+    const { give, take } = swapTargets(this.s, seat);
+    this.tiles('맞교환 1/2: 내줄 내 도시', give, (g) => {
+      this.tiles(`맞교환 2/2: ${josa(BOARD[g].name, '과/와')} 바꿀 상대 도시`, take, (x) => this.act({ t: 'swap', give: g, take: x }), () => this.swapGive(seat), '이 도시와 바꾸기');
+    }, () => this.act({ t: 'pass' }), '이 도시를 내주기', '바꾸지 않기');
   }
 
   /** 보드에서 칸 고르기 */
-  private tiles(title: string, list: number[], make: (t: number) => Action, back: (() => void) | null, ok: string): void {
+  private tiles(title: string, list: number[], choose: (t: number) => void, back: (() => void) | null, ok: string, no = '돌아가기'): void {
     const s = this.s;
     let cur = list.find((t) => t > s.players[s.cur].pos) ?? list[0];
     this.stage.rig.suggest('full');
     this.stage.board.setAims(list);
     const info = h('p', {});
-    const go = h('button', { type: 'button', class: 'choice main', onclick: () => this.act(make(cur)) }, h('b', {}, ok));
+    const go = h('button', { type: 'button', class: 'choice main', onclick: () => choose(cur) }, h('b', {}, ok));
     const pickTile = (t: number, follow = false): void => {
       if (!list.includes(t)) { info.textContent = `${BOARD[t].name}: 고를 수 없는 칸`; return; }
       cur = t;
       const o = s.owner[t];
       const b = BOARD[t];
-      info.textContent = `${b.name}${o >= 0 ? ` · ${this.name(o)} · 통행료 ${won(tollOf(s, t))}` : b.price ? ` · 빈 땅 · ${won(b.price)}` : ''}`;
+      info.textContent = `${b.name}${o >= 0 ? ` · ${this.name(o)}${b.kind === 'city' ? ` · ${LEVELS[s.lvl[t]]}` : ''} · 통행료 ${won(tollOf(s, t))}` : b.price ? ` · 빈 땅 · ${won(b.price)}` : ''}`;
       this.stage.board.select(t);
       this.stage.focus(t);
       if (follow && this.stage.rig.portrait) this.stage.rig.suggest('follow');
     };
     const step = (d: number): void => pickTile(list[(list.indexOf(cur) + d + list.length) % list.length], true);
     const el = this.ticket(title, '보드에서 칸을 누르거나 버튼으로 옮긴다', [
-      go, back ? this.choice('돌아가기', '', back) : null,
+      go, back ? this.choice(no, '', back) : null,
     ], -1, h('div', { class: 'tilepick' }, btn('이전', () => step(-1), 'small'), info, btn('다음', () => step(1), 'small')));
     el.classList.add('picker');
     pickTile(cur);
@@ -282,7 +294,7 @@ export class Prompt {
     if (t.phase === 0) {
       this.ticket(`합 ${sum}`, jailed ? '무인도 탈출 시도' : `그대로 가면 ${at(sum)}`, [
         this.choice('그대로 가기', '', () => this.act({ t: 'keep' }), 'main'),
-        this.choice('다시 굴리기', '이번 턴 한 번', () => { this.stage.rig.suggest('dice'); this.act({ t: 'reroll', th: [0.6, 0, s.turns * 7 + 3] }); }),
+        this.choice('다시 굴리기', `쓰면 ${s.round + AUG.rerollEvery}라운드부터 다시`, () => { this.stage.rig.suggest('dice'); this.act({ t: 'reroll', th: [0.6, 0, s.turns * 7 + 3] }); }),
       ]);
     } else if (t.phase === 1) {
       this.ticket('뺄 주사위 1개', '남은 3개로 이동한다', t.dice.map((d, i) => this.choice(`${d} 빼기`, `합 ${sum - d} · ${at(sum - d)}`, () => this.act({ t: 'drop', i }))));

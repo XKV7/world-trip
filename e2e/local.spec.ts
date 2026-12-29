@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { T, aug, mk, own } from '../tests/helpers';
 import { step, untilResult, watch } from './play';
 
 test('한 기기에서 15라운드 한 판을 버튼만 눌러 끝까지 한다', async ({ page }) => {
@@ -58,5 +59,46 @@ test('Firebase 설정값이 없으면 온라인 버튼은 설정이 필요하다
   await expect(online).toBeDisabled();
   await expect(online).toContainText('설정이 필요하다');
   await expect(page.getByRole('button', { name: /^한 기기에서 하기/ })).toBeEnabled();
+  expect(errors).toEqual([]);
+});
+
+test('복제, 수도 지정, 맞교환을 화면에서 고른다', async ({ page }) => {
+  const errors = watch(page);
+  const s = mk(3, 300);
+  own(s, 0, '하노이', 1); own(s, 0, '파리', 2); own(s, 1, '서울', 2); own(s, 1, '뉴욕', 3); own(s, 2, '도쿄');
+  aug(s, 1, 'swap', 'capital'); aug(s, 2, 'salary');
+  // 쌓인 순서의 반대로 묻는다: 복제 → 수도 → 맞교환
+  s.players[0].augs = ['capital', 'swap'];
+  s.players[0].cap = -2;
+  s.players[0].swap = true;
+  s.stack.push({ k: 'askSwap', seat: 0 }, { k: 'askCap', seat: 0 }, { k: 'askAug', seat: 0, why: 'lab', choices: ['copycat', 'vip', 'globe'], rerolled: false });
+  const seats = ['지민', '민트', '코코'].map((name, k) => ({ name, look: [k, k, k + 1, k + 1, k], ai: null, online: true, standIn: false }));
+  await page.addInitScript((v) => { if (!sessionStorage.seeded) { sessionStorage.seeded = '1'; localStorage.setItem('world-trip.save.v1', v); } }, JSON.stringify({ seats, state: s }));
+  await page.goto('/?q=low&speed=100&debug');
+  await page.getByRole('button', { name: /^이어하기/ }).click();
+  const state = async (): Promise<typeof s> => page.evaluate(() => JSON.parse(localStorage.getItem('world-trip.save.v1')!).state);
+
+  await page.locator('.augcard', { hasText: '복제' }).click();
+  await expect(page.locator('.augmodal h2')).toHaveText('복제할 증강');
+  await page.locator('.augcard', { hasText: '월급 협상' }).click();
+
+  await expect(page.locator('.picker')).toContainText('수도로 정할 내 도시');
+  for (let i = 0; i < 3 && !(await page.locator('.tilepick p').innerText()).startsWith('파리'); i++) await page.getByRole('button', { name: '다음', exact: true }).click();
+  await page.getByRole('button', { name: '수도로 정하기' }).click();
+
+  await expect(page.locator('.picker')).toContainText('맞교환 1/2');
+  await page.getByRole('button', { name: '이 도시를 내주기' }).click();
+  await page.getByRole('button', { name: '돌아가기' }).click();
+  await expect(page.locator('.picker')).toContainText('맞교환 1/2');
+  await page.getByRole('button', { name: '이 도시를 내주기' }).click();
+  await expect(page.locator('.picker')).toContainText('하노이와 바꿀 상대 도시');
+  for (let i = 0; i < 3 && !(await page.locator('.tilepick p').innerText()).startsWith('서울'); i++) await page.getByRole('button', { name: '다음', exact: true }).click();
+  await page.getByRole('button', { name: '이 도시와 바꾸기' }).click();
+  await page.locator('#roll').waitFor();
+
+  const r = await state();
+  expect(r.players[0].augs).toEqual(['capital', 'swap', 'salary']);
+  expect(r.players[0].cap).toBe(T('파리'));
+  expect([r.owner[T('서울')], r.owner[T('하노이')], r.lvl[T('서울')]]).toEqual([0, 1, 2]);
   expect(errors).toEqual([]);
 });

@@ -11,6 +11,7 @@ import {
 } from 'firebase/database';
 import type { ModeId } from '../data/balance';
 import { fixLook, type Look } from '../data/looks';
+import { upgrade } from '../engine/calc';
 import { actor, apply, newGame } from '../engine/engine';
 import type { Action, GameState } from '../engine/types';
 import { CODE_CHARS, fbConfig, useEmulator } from './config';
@@ -322,7 +323,7 @@ export class OnlineSession implements Session {
 
   constructor(readonly room: Room, n: StateNode) {
     this.code = room.code;
-    this.state = JSON.parse(n.json) as GameState;
+    this.state = upgrade(JSON.parse(n.json) as GameState);
     this.version = n.v;
     this.game = n.game;
     this.order = n.order.split(',') as SeatKey[];
@@ -362,7 +363,7 @@ export class OnlineSession implements Session {
       try {
         const n = await this.room.read();
         if (!n) throw new Error('상태 없음');
-        this.state = JSON.parse(n.json) as GameState;
+        this.state = upgrade(JSON.parse(n.json) as GameState);
         this.version = n.v;
         this.game = n.game;
         this.order = n.order.split(',') as SeatKey[];

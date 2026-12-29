@@ -7,7 +7,7 @@ import { assets, clone } from '../engine/calc';
 import { actor, applyFast, legalActions, pending, sameAction } from '../engine/engine';
 import { shuffle } from '../engine/rng';
 import type { Action, GameState } from '../engine/types';
-import { decide, landingValue, type Rand } from './policy';
+import { bestSwaps, decide, landingValue, type Rand } from './policy';
 
 export interface Budget {
   /** 멈출 시각을 재는 시계. 없으면 횟수만 본다 */
@@ -48,8 +48,10 @@ function candidates(s: GameState, rnd: Rand): Action[] {
   for (const a of rest) {
     if (a.t === 'teleport' || a.t === 'go') tiles.push({ a, v: landingValue(s, s.cur, a.tile) + (a.tile < s.players[s.cur].pos ? 45 : 0) });
     else if (a.t === 'card') cards.set(a.card, [...(cards.get(a.card) ?? []), a]);
-    else if (a.t !== 'augReroll') out.push(a);
+    else if (a.t !== 'augReroll' && a.t !== 'swap') out.push(a);
   }
+  const top = pending(s)!;
+  if (top.k === 'askSwap') out.push(...bestSwaps(s, top.seat, 6).filter((a) => !sameAction(a, first)));
   tiles.sort((x, y) => y.v - x.v);
   out.push(...tiles.slice(0, 5).map((x) => x.a));
   // 방해 카드는 종류마다 대상 3개까지 (상대 대상은 모두)

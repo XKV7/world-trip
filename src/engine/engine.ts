@@ -8,12 +8,13 @@ import { BOARD, CITIES, FUND, JAIL, REGIONS, REGION_TILES, SIZE } from '../data/
 import { DISRUPT_IDS, DISRUPTS, NEWS, NEWS_IDS, type DisruptId } from '../data/disrupts';
 import { KEY_BY_ID, KEYS } from '../data/keys';
 import {
-  assets, buildCost, cheapest, clone, coTargets, down, handLimit, hasMonopoly, heldEscape, heldPass, inflation, isDark,
+  assets, buildCost, canSwap, capTargets, cheapest, clone, coTargets, down, handLimit,
+  hasMonopoly, heldEscape, heldPass, inflation, isDark,
   landCost, liquidation, maxLevel, maxRounds, passCount, proxyReady, rank, sellGain, takeoverCost, teleportReady,
-  tollOf, valueAt, fourthReady, nudgeReady,
+  swapTargets, tollFor, tollOf, valueAt, fourthReady, nudgeReady, rerollReady,
 } from './calc';
 import {
-  cardsOnGain, cardsOnVictim, cashHook, flag, flagAug, fold, passesOnGain, round,
+  cardsOnGain, cardsOnVictim, cashHook, flag, flagAug, fold, NOT_AT_START, passesOnGain, regionsHeld, round,
   type CashHook, type CashHooksCtx,
 } from './hooks';
 import { int, pick, shuffle } from './rng';
@@ -33,11 +34,11 @@ export function newGame(o: NewGame): GameState {
     players: Array.from({ length: n }, (_, i): Player => ({
       cash: BAL.startCash[n] + BAL.seatBonus * i, pos: 0, alive: true, laps: 0, jailed: false, jailTries: 0,
       space: false, seized: false, extra: false, augs: [], banned: [], cards: [], held: [], passes: 0,
-      teleportAt: 0, proxyAt: 0, nudgeAt: 0, fourthAt: 0, co: -1, out: 0,
+      teleportAt: 0, proxyAt: 0, nudgeAt: 0, rerollAt: 0, fourthAt: 0, co: -1, cap: -1, swap: false, out: 0,
     })),
-    owner: new Array<number>(SIZE).fill(-1), lvl: new Array<number>(SIZE).fill(0), dark: {}, dev: {},
+    owner: new Array<number>(SIZE).fill(-1), lvl: new Array<number>(SIZE).fill(0), dark: {}, dev: {}, buzz: {},
     fund: 0, bank: 0, deck: KEYS.map((k) => k.id), used: [], festival: -1, strike: -1, snowRound: -1,
-    cardsUsed: 0, rerolled: false, noExtra: false, stack: [{ k: 'round' }], over: null,
+    cardsUsed: 0, noExtra: false, stack: [{ k: 'round' }], over: null,
     stats: { assets: [], topToll: null, income: {} },
   };
   for (const p of s.players) s.bank -= p.cash;
@@ -137,6 +138,13 @@ export function legalActions(s: GameState): Action[] {
     case 'askDiscard': return DISRUPT_IDS.filter((c) => p.cards.includes(c)).map((card) => ({ t: 'discard', card }));
     case 'askNews': return t.cands.map((_, i) => ({ t: 'news', i }));
     case 'askCo': return coTargets(s, t.seat).map((tile) => ({ t: 'co', tile }));
+    case 'askCap': return capTargets(s, t.seat).map((tile) => ({ t: 'cap', tile }));
+    case 'askSwap': {
+      const { give, take } = swapTargets(s, t.seat);
+      const r: Action[] = [{ t: 'pass' }];
+      for (const g of give) for (const x of take) r.push({ t: 'swap', give: g, take: x });
+      return r;
+    }
     default: return [];
   }
 }
@@ -155,7 +163,7 @@ export function cardTargets(s: GameState, card: DisruptId): Action[] {
     });
   } else {
     for (const i of CITIES) {
-      if (foe(s.owner[i]) && (card === 'typhoon' ? s.lvl[i] > 0 : !isDark(s, i))) r.push({ t: 'card', card, tile: i });
+      if (foe(s.owner[i]) && s.players[s.owner[i]].cap !== i && (card === 'typhoon' ? s.lvl[i] > 0 : !isDark(s, i))) r.push({ t: 'card', card, tile: i });
     }
   }
   return r;
@@ -204,7 +212,12 @@ function setOwner(c: Ctx, tile: number, seat: number): void {
   const r = BOARD[tile].region;
   const before = seat >= 0 && r >= 0 && hasMonopoly(s, r, seat);
   s.owner[tile] = seat;
+  delete s.buzz[tile];
   s.players.forEach((p, i) => {
+    if (p.cap === tile && i !== seat) {
+      p.cap = -1;
+      emit(c, { e: 'cap', seat: i, tile, end: true });
+    }
     if (p.co === tile) {
       p.co = -1;
       emit(c, { e: 'co', seat: i, tile, end: true });
@@ -264,7 +277,7 @@ function passStart(c: Ctx, exact: boolean): void {
   p.laps++;
   emit(c, { e: 'pass', seat, exact });
   pay(c, 'bank', seat, round(fold(p, 'salary', BAL.salary, exact)), 'salary', 0);
-  fire(c, seat, 'passStart', null, 0);
+  fire(c, seat, 'passStart', regionsHeld(s, seat), 0);
   if (flag(p, 'autobuild')) autoBuild(c, seat);
   if (flag(p, 'nonstop') && !s.noExtra) {
     p.extra = true;
@@ -290,6 +303,27 @@ function autoBuild(c: Ctx, seat: number): void {
   }
 }
 
+/** 같은 지역에서 가장 이득이 큰 다른 도시를 한 단계 올린다 */
+function plusOne(c: Ctx, seat: number, built: number): void {
+  const s = c.s;
+  let best = -1;
+  let gain = 0;
+  for (const t of REGION_TILES[BOARD[built].region]) {
+    if (t === built || s.owner[t] !== seat || s.lvl[t] >= 3) continue;
+    const g = BOARD[t].price * (BAL.toll[s.lvl[t] + 1] - BAL.toll[s.lvl[t]]);
+    if (g > gain) { gain = g; best = t; }
+  }
+  if (best < 0) return;
+  emit(c, { e: 'augUse', seat, id: flagAug('plusone'), tile: best });
+  setLevel(c, seat, best, s.lvl[best] + 1, 'auto');
+}
+/** 내 돈으로 짓기 */
+function build(c: Ctx, seat: number, tile: number, to: number): void {
+  const hotel = c.s.lvl[tile] < 3 && to >= 3;
+  setLevel(c, seat, tile, to, 'build');
+  if (hotel && flag(c.s.players[seat], 'plusone')) plusOne(c, seat, tile);
+}
+
 function gainAug(c: Ctx, seat: number, id: AugId): void {
   const p = c.s.players[seat];
   p.augs.push(id);
@@ -302,20 +336,43 @@ function gainAug(c: Ctx, seat: number, id: AugId): void {
     if (coTargets(c.s, seat).length) c.s.stack.push({ k: 'askCo', seat });
     else notice(c, seat, 'coWait');
   }
+  if (id === flagAug('capital')) {
+    p.cap = -2;
+    if (capTargets(c.s, seat).length) c.s.stack.push({ k: 'askCap', seat });
+    else notice(c, seat, 'capWait');
+  }
+  if (id === flagAug('swap')) {
+    p.swap = true;
+    if (canSwap(c.s, seat)) c.s.stack.push({ k: 'askSwap', seat });
+    else notice(c, seat, 'swapWait');
+  }
+  if (id === flagAug('copycat')) {
+    // 고른 증강이 이 자리를 대신한다
+    p.augs.pop();
+    p.banned.push(id);
+    const pool = [...new Set(c.s.players.flatMap((q, i) => (i !== seat && q.alive ? q.augs : [])))]
+      .filter((a) => !p.augs.includes(a) && !p.banned.includes(a));
+    if (pool.length) c.s.stack.push({ k: 'askAug', seat, why: 'copy', choices: shuffle(c.s, pool).slice(0, 3), rerolled: true });
+    else {
+      notice(c, seat, 'copyNone');
+      pay(c, 'bank', seat, BAL.augFullCash, 'copycat');
+    }
+  }
 }
 
 function rollChoices(s: GameState, seat: number, why: AugWhy, not: readonly AugId[]): AugId[] {
   const p = s.players[seat];
   const row = BAL.tiers[why === 'setup' ? 0 : Math.min(p.laps, 3)];
   const n = why === 'pass' ? fold(p, 'passChoices', BAL.augChoices, null) : BAL.augChoices;
+  const vip = flag(p, 'vip');
   const out: AugId[] = [];
   for (let i = 0; i < n; i++) {
     const r = int(s, 100);
-    const tier = r < row[0] ? 0 : r < row[0] + row[1] ? 1 : 2;
+    const tier = r < row[0] ? (vip ? 1 : 0) : r < row[0] + row[1] ? 1 : 2;
     for (const t of [tier, (tier + 1) % 3, (tier + 2) % 3]) {
-      if (t !== tier && row[t] === 0) continue;
+      if ((t !== tier && row[t] === 0) || (vip && t === 0)) continue;
       const pool = AUGS_BY_TIER[t].filter((a) =>
-        !p.augs.includes(a) && !p.banned.includes(a) && !out.includes(a) && !not.includes(a));
+        !(why === 'setup' && NOT_AT_START.has(a)) && !p.augs.includes(a) && !p.banned.includes(a) && !out.includes(a) && !not.includes(a));
       if (pool.length) { out.push(pick(s, pool)); break; }
     }
   }
@@ -367,7 +424,7 @@ function goBroke(c: Ctx, seat: number, to: Party): void {
   for (const k of Object.keys(s.dev)) if (s.dev[k].seat === seat) delete s.dev[k];
   s.used.push(...p.held);
   Object.assign(p, {
-    alive: false, jailed: false, space: false, seized: false, extra: false, held: [], cards: [], passes: 0, co: -1,
+    alive: false, jailed: false, space: false, seized: false, extra: false, held: [], cards: [], passes: 0, co: -1, cap: -1, swap: false,
     out: 1 + s.players.filter((q) => !q.alive).length,
   });
   emit(c, { e: 'bankrupt', seat, to });
@@ -408,11 +465,13 @@ function step(c: Ctx, t: Task): boolean {
       s.cur = t.seat;
       s.turns++;
       s.cardsUsed = 0;
-      s.rerolled = false;
       s.noExtra = false;
       s.players[t.seat].extra = false;
       emit(c, { e: 'turn', seat: t.seat, extra: t.extra });
       s.stack.push({ k: 'go', extra: t.extra });
+      if (s.players[t.seat].jailed) fire(c, t.seat, 'jailTurn', null);
+      if (s.players[t.seat].swap && canSwap(s, t.seat)) s.stack.push({ k: 'askSwap', seat: t.seat });
+      if (s.players[t.seat].cap === -2 && capTargets(s, t.seat).length) s.stack.push({ k: 'askCap', seat: t.seat });
       s.players.forEach((q, i) => {
         if (i !== t.seat && q.alive && q.co === -2 && coTargets(s, i).length) s.stack.push({ k: 'askCo', seat: i });
       });
@@ -505,6 +564,7 @@ function step(c: Ctx, t: Task): boolean {
           : BOARD[t.tile].kind !== 'city' ? 'transportNoTakeover'
             : s.lvl[t.tile] > BAL.takeoverMaxLevel ? 'noTakeover'
               : flag(s.players[owner], 'noTakeover') ? 'fortress'
+                : s.players[owner].cap === t.tile ? 'capital'
                 : takeoverCost(s, s.cur, t.tile) > p.cash ? 'takeoverCash' : null;
       if (!why) return true;
       s.stack.pop();
@@ -521,6 +581,18 @@ function step(c: Ctx, t: Task): boolean {
     case 'askCo': {
       const q = s.players[t.seat];
       if (q.alive && q.co === -2 && coTargets(s, t.seat).length) return true;
+      s.stack.pop();
+      return false;
+    }
+    case 'askCap': {
+      const q = s.players[t.seat];
+      if (q.alive && q.cap === -2 && capTargets(s, t.seat).length) return true;
+      s.stack.pop();
+      return false;
+    }
+    case 'askSwap': {
+      const q = s.players[t.seat];
+      if (q.alive && q.swap && canSwap(s, t.seat)) return true;
       s.stack.pop();
       return false;
     }
@@ -565,6 +637,7 @@ function doNews(c: Ctx, n: NewsCand): void {
   if (n.id === 'strike') s.strike = n.region;
   if (n.id === 'snow') s.snowRound = s.round;
   emit(c, { e: 'news', id: n.id, region: n.region });
+  s.players.forEach((p, i) => { if (p.alive) fire(c, i, 'news', null); });
   if (n.id === 'quake') {
     const hit = REGION_TILES[n.region].filter((t) => s.lvl[t] > 0);
     if (!hit.length) notice(c, -1, 'newsNoTarget');
@@ -605,7 +678,7 @@ function stepDice(c: Ctx, t: T<'dice'>): boolean {
   const match = t.single ? 1 : matchOf(t.dice);
   switch (t.phase) {
     case 0:
-      if (flag(p, 'reroll') && !s.rerolled) return true;
+      if (rerollReady(s, p)) return true;
       break;
     case 1:
       if (t.dice.length > 3) return true;
@@ -698,6 +771,11 @@ function doMove(c: Ctx, steps: number, mode: MoveMode): void {
       victim(c, seat);
       return;
     }
+    const o = s.owner[p.pos];
+    if (i < steps && o >= 0 && o !== seat && BOARD[p.pos].kind === 'transport' && flag(s.players[o], 'tollgate')) {
+      flush();
+      fire(c, o, 'gate', null, p.pos);
+    }
   }
   flush();
 }
@@ -778,7 +856,15 @@ function arriveLand(c: Ctx, tile: number): void {
   }
   fire(c, owner, 'stepped', null, tile);
   if (BOARD[tile].kind === 'city') s.stack.push({ k: 'askTakeover', tile });
-  s.stack.push({ k: 'askToll', tile, amount: tollOf(s, tile) });
+  else if (flag(p, 'transit')) { notice(c, seat, 'transit', tile); return; }
+  const amount = tollFor(s, seat, tile);
+  if (amount < tollOf(s, tile)) emit(c, { e: 'augUse', seat, id: flagAug('underdog'), tile });
+  s.stack.push({ k: 'askToll', tile, amount });
+  // 이번 통행료를 정한 뒤에 소문이 퍼진다
+  if (BOARD[tile].kind === 'city' && flag(s.players[owner], 'buzz') && (s.buzz[tile] ?? 0) < AUG.buzzMax) {
+    s.buzz[tile] = (s.buzz[tile] ?? 0) + 1;
+    emit(c, { e: 'augUse', seat: owner, id: flagAug('buzz'), tile });
+  }
 }
 
 function payToll(c: Ctx, t: T<'askToll'>, how: 'pay' | 'pass' | 'proxy'): void {
@@ -884,6 +970,7 @@ function useCard(c: Ctx, card: DisruptId, tile: number, target: number): void {
   if (card === 'typhoon') setLevel(c, hit, tile, s.lvl[tile] - 1, 'typhoon');
   if (card === 'exile') sendJail(c, hit);
   if (card === 'pickpocket') pay(c, hit, seat, stealable(s.players[hit]), 'steal');
+  fire(c, seat, 'cardUsed', null);
   if (hit >= 0) victim(c, hit);
 }
 
@@ -914,7 +1001,7 @@ function act(c: Ctx, a: Action): void {
     case 'card': useCard(c, a.card, a.tile ?? -1, a.seat ?? -1); break;
     case 'keep': (t as T<'dice'>).phase = 1; break;
     case 'reroll':
-      s.rerolled = true;
+      p.rerollAt = s.round + AUG.rerollEvery;
       (t as T<'dice'>).dice = rollDice(c, a.th, true, (t as T<'dice'>).dice.length);
       break;
     case 'drop':
@@ -938,18 +1025,21 @@ function act(c: Ctx, a: Action): void {
       k.rerolled = true;
       break;
     }
-    case 'pass': s.stack.pop(); break;
+    case 'pass':
+      if (t.k === 'askSwap') s.players[t.seat].swap = false;
+      s.stack.pop();
+      break;
     case 'buy': {
       const { tile } = t as T<'askBuy'>;
       s.stack.pop();
       const land = landCost(p, tile);
-      const build = buildCost(p, tile, 0, a.lvl);
+      const cost = buildCost(p, tile, 0, a.lvl);
       pay(c, s.cur, 'bank', land, 'buy', tile);
       emit(c, { e: 'buy', seat: s.cur, tile, cost: land });
       setOwner(c, tile, s.cur);
       if (a.lvl > 0) {
-        pay(c, s.cur, 'bank', build, 'build', tile);
-        setLevel(c, s.cur, tile, a.lvl, 'build');
+        pay(c, s.cur, 'bank', cost, 'build', tile);
+        build(c, s.cur, tile, a.lvl);
       }
       break;
     }
@@ -957,7 +1047,7 @@ function act(c: Ctx, a: Action): void {
       const { tile } = t as T<'askBuild'>;
       s.stack.pop();
       pay(c, s.cur, 'bank', buildCost(p, tile, s.lvl[tile], a.lvl), 'build', tile);
-      setLevel(c, s.cur, tile, a.lvl, 'build');
+      build(c, s.cur, tile, a.lvl);
       break;
     }
     case 'toll': payToll(c, t as T<'askToll'>, a.how); break;
@@ -998,6 +1088,23 @@ function act(c: Ctx, a: Action): void {
       s.stack.pop();
       s.players[seat].co = a.tile;
       emit(c, { e: 'co', seat, tile: a.tile, end: false });
+      break;
+    }
+    case 'cap': {
+      const { seat } = t as T<'askCap'>;
+      s.stack.pop();
+      s.players[seat].cap = a.tile;
+      emit(c, { e: 'cap', seat, tile: a.tile, end: false });
+      break;
+    }
+    case 'swap': {
+      const { seat } = t as T<'askSwap'>;
+      const from = s.owner[a.take];
+      s.stack.pop();
+      s.players[seat].swap = false;
+      setOwner(c, a.give, from);
+      setOwner(c, a.take, seat);
+      emit(c, { e: 'swap', seat, from, give: a.give, tile: a.take });
       break;
     }
   }

@@ -1,10 +1,11 @@
 import { AUG_BY_ID, TIER_NAMES, type AugId } from '../data/augments';
-import { BAL } from '../data/balance';
+import { AUG, BAL } from '../data/balance';
 import { BOARD, REGIONS } from '../data/board';
 import { DISRUPTS } from '../data/disrupts';
 import {
   assets, handLimit, hasMonopoly, inflation, isDark, maxRounds, owned, passCount, tollOf, valueAt,
 } from '../engine/calc';
+import { regionsHeld } from '../engine/hooks';
 import type { GameState } from '../engine/types';
 import type { Seat } from '../net/session';
 import { REGION_COLORS, SEATS } from '../view/palette';
@@ -160,6 +161,8 @@ export class Hud {
       isDark(s, tile) ? h('p', { class: 'warnline' }, `정전 중 (${s.dark[tile].until}라운드에 끝남)`) : null,
       t.region >= 0 && s.festival === t.region ? h('p', { class: 'warnline' }, '축제 중: 통행료 2배') : null,
       t.region >= 0 && s.strike === t.region ? h('p', { class: 'warnline' }, '파업 중: 통행료 0') : null,
+      o >= 0 && s.players[o].cap === tile ? h('p', { class: 'warnline' }, `${name(o)}의 수도: 인수·태풍·정전이 통하지 않는다`) : null,
+      o >= 0 && s.buzz[tile] ? h('p', { class: 'warnline' }, `입소문: 통행료 +${Math.round(s.buzz[tile] * AUG.buzzStep * 100)}%`) : null,
     ];
     const head = h('span', { class: 'tilehead' },
       t.kind === 'city' ? h('i', { class: 'swatch', style: `background:${REGION_COLORS[t.region]}` }) : h('img', { src: iconUrl(iconOf(tile)), alt: '' }),
@@ -223,7 +226,10 @@ export function augRow(s: GameState, seat: number, a: AugId): HTMLElement {
   const p = s.players[seat];
   const d = AUG_BY_ID[a];
   const wait = (at: number): string => (s.round < at ? ` (${at}라운드부터)` : ' (지금 가능)');
-  const extra = a === 'teleport' ? wait(p.teleportAt) : a === 'proxy' ? wait(p.proxyAt) : a === 'nudge' ? wait(p.nudgeAt) : a === 'fourth' ? wait(p.fourthAt)
-    : a === 'coown' ? (p.co >= 0 ? ` (${BOARD[p.co].name})` : p.co === -2 ? ' (고를 도시를 기다림)' : ' (끝남)') : '';
+  const extra = a === 'teleport' ? wait(p.teleportAt) : a === 'proxy' ? wait(p.proxyAt) : a === 'nudge' ? wait(p.nudgeAt) : a === 'reroll' ? wait(p.rerollAt) : a === 'fourth' ? wait(p.fourthAt)
+    : a === 'coown' ? (p.co >= 0 ? ` (${BOARD[p.co].name})` : p.co === -2 ? ' (고를 도시를 기다림)' : ' (끝남)')
+    : a === 'capital' ? (p.cap >= 0 ? ` (${BOARD[p.cap].name})` : p.cap === -2 ? ' (고를 도시를 기다림)' : ' (끝남)')
+    : a === 'swap' ? (p.swap ? ' (아직 안 씀)' : ' (씀)')
+    : a === 'globe' ? ` (지금 ${regionsHeld(s, seat)}개 지역)` : '';
   return h('li', { class: `aug t${d.tier}` }, h('em', {}, TIER_NAMES[d.tier]), h('b', {}, d.name), h('span', {}, d.text + extra));
 }

@@ -5,8 +5,8 @@ import { BOARD, CITIES, REGION_TILES, SIZE } from '../data/board';
 import type { DisruptId } from '../data/disrupts';
 import { KEY_BY_ID } from '../data/keys';
 import {
-  assets, buildCost, cheapest, coTargets, heldEscape, landCost, maxLevel, passCount, proxyReady, takeoverCost,
-  teleportReady, tollOf, valueAt,
+  assets, buildCost, capTargets, cheapest, coTargets, heldEscape, landCost, maxLevel, passCount, proxyReady, takeoverCost,
+  swapTargets, teleportReady, tollFor, tollOf, valueAt,
 } from '../engine/calc';
 import { actor, cardTargets, matchOf, pending } from '../engine/engine';
 import { flag, fold, heldInRegion } from '../engine/hooks';
@@ -20,6 +20,8 @@ const LIKE: Partial<Record<AugId, number>> = {
   materials: 4, landlord: 5, emergency: 4, regular: 3, freepass: 3, escape: 0, punctual: 0, doublecheck: 0, raiser: 0,
   autobuild: 6, attraction: 3, investor: 3, reroll: 3, runway: 1, negotiator: 2, nudge: 4, hunter: 3,
   earlymono: 6, landmark: 5, revive: 6, freeland: 3, teleport: 5, fourth: 4, nonstop: 3, proxy: 5, editor: 0, jury: 0, coown: 2,
+  capital: 5, globe: 4, agency: 4, copycat: 4, vip: 1, underdog: 4, plusone: 2, buzz: 3, tollgate: 0, swap: 3,
+  villa: 2, transit: 1, island: 1, subscriber: 2, saboteur: 1,
 };
 
 /** 이 칸에 도착했을 때의 대략적인 이득(만) */
@@ -42,7 +44,7 @@ export function landingValue(s: GameState, seat: number, tile: number): number {
     default: {
       const o = s.owner[tile];
       if (o >= 0 && o !== seat) {
-        const toll = tollOf(s, tile);
+        const toll = tollFor(s, seat, tile);
         return v - (toll > p.cash ? toll * 1.5 : toll);
       }
       if (t.kind === 'transport') return v + (o < 0 && p.cash >= t.price ? 14 : 0);
@@ -282,8 +284,31 @@ export function decide(s: GameState, rnd: Rand, randomAug = false): Action {
       }
       return { t: 'co', tile: best };
     }
+    case 'askCap': {
+      let best = -1;
+      let v = -1;
+      for (const x of capTargets(s, seat)) {
+        const y = tollOf(s, x, seat, Math.max(s.lvl[x], 2)) + tollOf(s, x);
+        if (y > v) { v = y; best = x; }
+      }
+      return { t: 'cap', tile: best };
+    }
+    case 'askSwap': return bestSwaps(s, seat, 1)[0] ?? { t: 'pass' };
     default: throw new Error('선택할 것이 없다: ' + t.k);
   }
+}
+
+/** 이득이 되는 맞교환을 좋은 순서로 */
+export function bestSwaps(s: GameState, seat: number, n: number): Action[] {
+  const { give, take } = swapTargets(s, seat);
+  const worth = (t: number, own: number): number => {
+    const r = BOARD[t].region;
+    return valueAt(t, s.lvl[t]) + tollOf(s, t, own) * 0.5 + (heldInRegion(s, r, own, t) - 1) * 30;
+  };
+  const cheap = give.map((t) => ({ t, v: worth(t, seat) })).sort((a, b) => a.v - b.v).slice(0, 3);
+  const dear = take.map((t) => ({ t, v: worth(t, seat) + worth(t, s.owner[t]) * 0.3 })).sort((a, b) => b.v - a.v).slice(0, 5);
+  return cheap.flatMap((g) => dear.map((x) => ({ a: { t: 'swap', give: g.t, take: x.t } as Action, v: x.v - g.v })))
+    .filter((x) => x.v > 0).sort((a, b) => b.v - a.v).slice(0, n).map((x) => x.a);
 }
 
 export const citiesOwned = (s: GameState, seat: number): number => CITIES.filter((t) => s.owner[t] === seat).length;

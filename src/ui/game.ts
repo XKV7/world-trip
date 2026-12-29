@@ -226,7 +226,7 @@ export class GameScreen {
       if (!p.ok) continue;
       const toll = s.owner[t] >= 0 ? tollOf(s, t) : 0;
       // 이름은 보드에 인쇄돼 있으니 금액만. 고른 칸은 이름까지
-      const cost = s.owner[t] >= 0 ? (isDark(s, t) ? '정전' : toll ? `통행료 ${won(toll)}` : '통행료 없음') : BOARD[t].price ? won(BOARD[t].price) : '';
+      const cost = s.owner[t] >= 0 ? (isDark(s, t) ? '정전' : toll ? `${s.players[s.owner[t]].cap === t ? '수도 ' : ''}통행료 ${won(toll)}` : '통행료 없음') : BOARD[t].price ? won(BOARD[t].price) : '';
       const text = t === this.selected ? BOARD[t].name + (cost ? `\n${cost}` : '') : cost;
       if (!text) { el.hidden = true; continue; }
       if (el.textContent !== text) { el.textContent = text; el.classList.toggle('owned', s.owner[t] >= 0); }

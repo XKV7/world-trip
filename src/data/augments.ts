@@ -28,10 +28,15 @@ const silver = def([
   ['punctual', '정시 도착', `출발 칸에 정확히 도착하면 월급 ${AUG.exactMult}배.`],
   ['alley', '골목상권', `땅값 ${AUG.alleyMax}만 이하인 내 도시 통행료 ${AUG.alleyMult}배.`],
   ['doublecheck', '두 번 확인', `열쇠 카드를 ${AUG.doubleKeys}장 뽑아 1장을 고른다.`],
+  ['villa', '별장 애호가', `내 별장의 통행료 ${AUG.villaMult}배.`],
+  ['transit', '환승 할인', '상대의 교통 칸에서 통행료를 내지 않는다.'],
+  ['island', '무인도 별장', `무인도에 갇혀 있는 턴마다 ${AUG.islandCash}만을 받는다.`],
+  ['subscriber', '뉴스 구독', `세계 뉴스가 나올 때마다 ${AUG.newsCash}만을 받는다.`],
+  ['saboteur', '방해 보조금', `방해 카드를 쓸 때마다 ${AUG.cardCash}만을 받는다.`],
 ], 0);
 
 const gold = def([
-  ['reroll', '다시 굴리기', '턴마다 주사위를 한 번 다시 굴릴 수 있다.'],
+  ['reroll', '다시 굴리기', `${every(AUG.rerollEvery)} 주사위를 다시 굴릴 수 있다.`],
   ['nudge', '한 끗 차이', `${every(AUG.nudgeEvery)} 주사위 합을 1 늘리거나 줄일 수 있다.`],
   ['immune', '방탄 여권', '상대의 방해 카드, 지뢰, 바리케이드가 통하지 않는다.'],
   ['landlord', '건물주', `내 도시 통행료 +${pct(AUG.landlord - 1)}.`],
@@ -48,6 +53,11 @@ const gold = def([
   ['revenge', '앙갚음', `방해를 당하면 ${AUG.revengeCash}만과 방해 카드 1장을 받는다.`],
   ['premium', '권리금', `내 도시가 인수되면 은행이 대금의 ${pct(AUG.premium)}를 얹어 준다.`],
   ['runway', '활주로 연장', `같은 눈이 2개면 원할 때 ${AUG.runway}칸 더 간다.`],
+  ['plusone', '1+1 건설', '호텔을 지으면 같은 지역의 내 다른 도시 하나가 한 단계 자란다.'],
+  ['buzz', '입소문', `상대가 밟을 때마다 그 도시 통행료 +${pct(AUG.buzzStep)}. (최대 +${pct(AUG.buzzStep * AUG.buzzMax)})`],
+  ['tollgate', '톨게이트', `상대가 내 교통 칸을 걸어서 지나가기만 해도 은행에서 ${AUG.gateCash}만을 받는다.`],
+  ['underdog', '역전의 발판', `총자산이 꼴찌인 동안 내는 통행료 ${pct(AUG.underdogOff)} 할인.`],
+  ['swap', '맞교환', '한 번, 내 도시 하나를 상대의 빌딩 이하 도시와 건물째 맞바꾼다.'],
 ], 1);
 
 const prism = def([
@@ -62,6 +72,11 @@ const prism = def([
   ['editor', '편집장', '세계 뉴스 후보 2개 중 하나를 고른다.'],
   ['jury', '특별 심사', `출발에서 받는 증강 후보가 ${AUG.juryChoices}개로 늘어난다.`],
   ['coown', '공동 명의', `상대 도시 하나를 골라 그 통행료의 ${pct(AUG.coRate)}를 은행에서 받는다.`],
+  ['capital', '수도 지정', `내 도시 하나를 수도로 정한다. 통행료 ${AUG.capitalMult}배, 인수·태풍·정전이 통하지 않는다.`],
+  ['globe', '세계 여행가', `${AUG.globeRegions}개 지역 이상에 도시가 있으면 내 모든 도시 통행료 ${AUG.globeMult}배.`],
+  ['agency', '여행사', `출발을 지날 때 내 도시가 있는 지역마다 ${AUG.agencyCash}만을 받는다.`],
+  ['copycat', '복제', '상대가 가진 증강 3개 중 하나를 골라 이 증강 대신 갖는다.'],
+  ['vip', 'VIP 고객', '앞으로 나오는 증강 후보에 실버가 없다.'],
 ], 2);
 
 export type AugId = (typeof silver)[number]['id'] | (typeof gold)[number]['id'] | (typeof prism)[number]['id'];

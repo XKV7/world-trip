@@ -1,9 +1,9 @@
 import { afterAll, describe, expect, it as vit } from 'vitest';
 import { AUG_BY_ID, AUGMENTS, type AugId } from '../src/data/augments';
 import { AUG } from '../src/data/balance';
-import { SPACE } from '../src/data/board';
-import { buildCost, hasMonopoly, landCost, sellGain, takeoverCost, tollOf } from '../src/engine/calc';
-import { newGame } from '../src/engine/engine';
+import { REGION_TILES, SPACE } from '../src/data/board';
+import { buildCost, clone, hasMonopoly, landCost, sellGain, takeoverCost, tollOf, upgrade } from '../src/engine/calc';
+import { cardTargets, newGame } from '../src/engine/engine';
 import type { GameState, Task } from '../src/engine/types';
 import { aug, mk, own, play, Play, T } from './helpers';
 
@@ -123,6 +123,7 @@ describe('증강 골드', () => {
     g.do({ t: 'reroll' });
     expect(g.has('dice')).toHaveLength(2);
     expect(g.has('diceDone')).toHaveLength(1); // 한 턴에 한 번뿐
+    expect(g.p[0].rerollAt).toBe(1 + AUG.rerollEvery);
   });
   it('nudge', () => {
     const g = play(withAug('nudge'));
@@ -373,6 +374,169 @@ vit('시작 증강 등급은 프리즘이 없고 다시 뽑기는 한 번', () =
   }
   expect(gold / all).toBeGreaterThan(0.25);
   expect(gold / all).toBeLessThan(0.35);
+});
+
+describe('증강 추가분', () => {
+  it('villa', () => {
+    const s = withAug('villa');
+    own(s, 0, '서울', 1); own(s, 0, '도쿄', 2); own(s, 1, '파리', 1);
+    const base = clone(s);
+    base.players[0].augs = [];
+    expect(tollOf(s, T('서울'))).toBe(Math.round(112 * AUG.villaMult));
+    expect(tollOf(s, T('도쿄'))).toBe(tollOf(base, T('도쿄')));
+    expect(tollOf(s, T('서울'), 0, 0)).toBe(28); // 미리보기의 다른 단계에는 안 붙는다
+  });
+  it('transit', () => {
+    const s = withAug('transit');
+    own(s, 1, '크루즈'); own(s, 1, '서울');
+    expect(play(s).land(T('크루즈')).p[0].cash).toBe(1000);
+    expect(play(s).land(T('서울')).got('toll')).toBe(28);
+  });
+  it('island', () => {
+    const s = withAug('island');
+    s.players[0].jailed = true; s.players[0].pos = 28;
+    s.stack = [{ k: 'turn', seat: 0, extra: false }, { k: 'askDiscard', seat: 1 }];
+    s.players[1].cards = ['mine', 'mine', 'mine', 'mine'];
+    const g = play(s).do({ t: 'discard', card: 'mine' });
+    expect(g.k).toBe('askTurn');
+    expect(g.got('island', 0)).toBe(AUG.islandCash);
+    g.roll(1, 2, 4);
+    expect(g.got('island', 0)).toBe(AUG.islandCash);
+  });
+  it('subscriber', () => {
+    const s = withAug('subscriber');
+    s.round = 3; s.cur = 1; s.stack = [{ k: 'endTurn' }, { k: 'askTurn' }];
+    const g = play(s).land(20);
+    expect(g.has('news')).toHaveLength(1);
+    expect(g.got('subscriber', 0)).toBe(AUG.newsCash);
+    expect(g.got('subscriber', 1)).toBe(0);
+  });
+  it('saboteur', () => {
+    const g = play(withAug('saboteur')).card('mine', { tile: 5 });
+    expect(g.got('saboteur', 0)).toBe(AUG.cardCash);
+  });
+  it('plusone', () => {
+    const s = withAug('plusone', 2, 5000);
+    own(s, 0, '서울', 2); own(s, 0, '도쿄', 1);
+    const g = play(s).land(T('서울')).do({ t: 'build', lvl: 3 });
+    expect(g.s.lvl[T('도쿄')]).toBe(2);
+    const h = withAug('plusone', 2, 5000);
+    own(h, 0, '서울', 0); own(h, 0, '도쿄', 1);
+    expect(play(h).land(T('서울')).do({ t: 'build', lvl: 2 }).s.lvl[T('도쿄')]).toBe(1);
+  });
+  it('buzz', () => {
+    const s = withAug('buzz');
+    own(s, 0, '서울', 1);
+    s.cur = 1;
+    const g = play(s).land(T('서울'));
+    expect(g.got('toll')).toBe(112); // 이번 통행료에는 안 붙는다
+    expect(tollOf(g.s, T('서울'))).toBe(Math.round(112 * (1 + AUG.buzzStep)));
+    g.s.buzz[T('서울')] = AUG.buzzMax;
+    expect(tollOf(g.s, T('서울'))).toBe(Math.round(112 * (1 + AUG.buzzStep * AUG.buzzMax)));
+    if (g.k === 'askTakeover') g.do({ t: 'takeover' });
+    expect(g.s.buzz).toEqual({});
+  });
+  it('tollgate', () => {
+    const s = withAug('tollgate');
+    const t = own(s, 0, '크루즈');
+    s.cur = 1;
+    expect(play(s).land(t + 2).got('tollgate', 0)).toBe(AUG.gateCash);
+    expect(play(s).land(t).got('tollgate', 0)).toBe(0); // 멈추면 통행료만
+    s.cur = 0;
+    expect(play(s).land(t + 2).got('tollgate', 0)).toBe(0);
+  });
+  it('underdog', () => {
+    const s = withAug('underdog', 3);
+    own(s, 1, '서울', 1);
+    s.players[0].cash = 900;
+    const g = play(s).land(T('서울'));
+    expect(g.got('toll')).toBe(Math.round(112 * (1 - AUG.underdogOff)));
+    s.players[2].cash = 500;
+    expect(play(s).land(T('서울')).got('toll')).toBe(112);
+  });
+  it('swap', () => {
+    const s = mk(3);
+    own(s, 0, '하노이', 3); own(s, 1, '서울', 2); own(s, 2, '도쿄', 3); own(s, 2, '파리', 0);
+    aug(s, 2, 'fortress');
+    const g = take(s, 'swap');
+    expect(g.legal()).toEqual([{ t: 'pass' }, { t: 'swap', give: T('하노이'), take: T('서울') }]); // 호텔, 철옹성은 제외
+    g.do({ t: 'swap', give: T('하노이'), take: T('서울') });
+    expect([g.s.owner[T('서울')], g.s.lvl[T('서울')], g.s.owner[T('하노이')], g.s.lvl[T('하노이')]]).toEqual([0, 2, 1, 3]);
+    expect(g.p[0].swap).toBe(false);
+    expect(g.k).toBe('askTurn');
+  });
+  it('capital', () => {
+    const s = mk();
+    own(s, 0, '서울', 1); own(s, 0, '도쿄', 1);
+    const g = take(s, 'capital').do({ t: 'cap', tile: T('서울') });
+    expect(tollOf(g.s, T('서울'))).toBe(112 * AUG.capitalMult);
+    g.s.cur = 1;
+    expect(cardTargets(g.s, 'typhoon')).toEqual([{ t: 'card', card: 'typhoon', tile: T('도쿄') }]);
+    expect(cardTargets(g.s, 'blackout')).toHaveLength(1);
+    g.land(T('서울'));
+    expect(g.k).not.toBe('askTakeover');
+    expect(g.has('notice').some((n) => n.code === 'capital')).toBe(true);
+  });
+  it('globe', () => {
+    const s = withAug('globe');
+    for (let r = 0; r < AUG.globeRegions - 1; r++) own(s, 0, REGION_TILES[r][0], 1);
+    const before = tollOf(s, REGION_TILES[0][0]);
+    own(s, 0, REGION_TILES[17][0], 1);
+    expect(tollOf(s, REGION_TILES[0][0])).toBeCloseTo(before * AUG.globeMult, -0.3);
+  });
+  it('agency', () => {
+    const s = withAug('agency');
+    own(s, 0, '서울'); own(s, 0, '도쿄'); own(s, 0, '파리'); own(s, 0, '크루즈');
+    expect(play(s).land(1).got('agency', 0)).toBe(2 * AUG.agencyCash);
+  });
+  it('copycat', () => {
+    const s = mk(3);
+    aug(s, 0, 'salary'); aug(s, 1, 'salary', 'emergency'); aug(s, 2, 'fortress');
+    const g = take(s, 'copycat');
+    const t = g.s.stack.at(-1) as Extract<Task, { k: 'askAug' }>;
+    expect(t.choices.slice().sort()).toEqual(['emergency', 'fortress']); // 이미 가진 것은 빠진다
+    g.do({ t: 'aug', i: t.choices.indexOf('emergency') });
+    expect(g.p[0].augs).toEqual(['salary', 'emergency']);
+    expect(g.p[0].cash).toBe(1070);
+    expect(g.p[1].augs).toEqual(['salary', 'emergency']);
+    expect(take(mk(), 'copycat').p[0].cash).toBe(1030); // 복제할 것이 없으면
+  });
+  it('vip', () => {
+    const s = withAug('vip');
+    for (let i = 0; i < 60; i++) {
+      s.rng = i;
+      s.stack = [{ k: 'endTurn' }, { k: 'askTurn' }];
+      const c = (play(s).land(15).s.stack.at(-1) as Extract<Task, { k: 'askAug' }>).choices;
+      expect(c.every((a) => AUG_BY_ID[a].tier > 0)).toBe(true);
+    }
+  });
+});
+
+vit('수도와 맞교환은 도시가 생기면 내 턴 시작에 고른다', () => {
+  const cap = take(mk(), 'capital');
+  expect(cap.p[0].cap).toBe(-2);
+  own(cap.s, 0, '서울');
+  cap.s.cur = 1;
+  cap.s.stack = [{ k: 'endTurn' }, { k: 'askTurn' }];
+  cap.land(20);
+  expect([cap.s.cur, cap.k]).toEqual([0, 'askCap']);
+  const sw = take(mk(), 'swap');
+  expect(sw.p[0].swap).toBe(true);
+  own(sw.s, 0, '하노이'); own(sw.s, 1, '서울');
+  sw.s.cur = 1;
+  sw.s.stack = [{ k: 'endTurn' }, { k: 'askTurn' }];
+  sw.land(20);
+  expect([sw.s.cur, sw.k]).toEqual([0, 'askSwap']);
+  sw.do({ t: 'pass' });
+  expect([sw.p[0].swap, sw.k]).toEqual([false, 'askTurn']);
+});
+
+vit('증강이 45종이던 때 저장된 판도 이어진다', () => {
+  const s = JSON.parse(JSON.stringify(mk())) as GameState;
+  delete (s as Partial<GameState>).buzz;
+  for (const p of s.players as Partial<GameState['players'][number]>[]) { delete p.cap; delete p.swap; }
+  own(s, 1, '서울', 1);
+  expect(play(upgrade(s)).land(T('서울')).got('toll')).toBe(112);
 });
 
 afterAll(() => { expect([...tested].sort()).toEqual(AUGMENTS.map((a) => a.id).sort()); });

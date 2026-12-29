@@ -84,12 +84,25 @@ export const AUG = {
   proxyEvery: 5,
   /** 한 끗 차이를 쓴 뒤 다시 쓸 때까지의 라운드 (1이면 매 턴) */
   nudgeEvery: 2,
+  rerollEvery: 2,
   /** 네 번째 주사위가 나오는 라운드 간격 (1이면 매 턴) */
   fourthEvery: 2,
   /** 무혈 입성으로 공짜가 되는 땅값 상한 */
   freeLandMax: 60,
   juryChoices: 5,
   coRate: 0.3,
+  villaMult: 1.6,
+  islandCash: 20,
+  newsCash: 12,
+  cardCash: 10,
+  buzzStep: 0.1,
+  buzzMax: 5,
+  gateCash: 4,
+  underdogOff: 0.35,
+  capitalMult: 2,
+  globeRegions: 7,
+  globeMult: 1.5,
+  agencyCash: 6,
 } as const;
 
 export const MODES = {

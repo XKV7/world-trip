@@ -19,10 +19,11 @@ describe('어려움 AI', () => {
     }
   });
   it('진짜 난수와 열쇠 순서, 상대 카드 내용이 달라도 결정이 같다 (숨은 정보를 보지 않는다)', () => {
-    const s = newGame({ players: 2, mode: 'r30', seed: 77 });
+    let s = newGame({ players: 2, mode: 'r30', seed: 77 });
     const rnd = seeded(3);
     let n = 0;
-    while (!s.over && n < 25) {
+    for (let game = 78; n < 25; ) {
+      if (s.over) s = newGame({ players: 2, mode: 'r30', seed: game++ }); // 일찍 끝나면 다음 판에서 이어 센다
       if (s.cur === 0 && s.players[0].alive && legalActions(s).length > 1) {
         const t = structuredClone(s);
         t.rng ^= 0x5a5a5a;

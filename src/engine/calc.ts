@@ -1,5 +1,5 @@
 /** 상태를 바꾸지 않는 계산. 화면 미리보기와 AI도 이 함수들만 쓴다. */
-import { BAL, MODES } from '../data/balance';
+import { AUG, BAL, MODES } from '../data/balance';
 import { BOARD, CITIES, SIZE } from '../data/board';
 import { flag, fold, heldInRegion, round } from './hooks';
 import type { GameState, Player } from './types';
@@ -13,11 +13,19 @@ export const clone = (s: GameState): GameState => ({
   lvl: s.lvl.slice(),
   dark: { ...s.dark },
   dev: { ...s.dev },
+  buzz: { ...s.buzz },
   deck: s.deck.slice(),
   used: s.used.slice(),
   stack: s.stack.map(cloneTask),
   stats: { ...s.stats, assets: s.stats.assets.slice(), income: { ...s.stats.income } },
 });
+
+/** 증강이 늘기 전에 저장된 판을 이어할 수 있게 빈 항목을 채운다 */
+export function upgrade(s: GameState): GameState {
+  s.buzz ??= {};
+  for (const p of s.players) { p.cap ??= -1; p.swap ??= false; p.rerollAt ??= 0; }
+  return s;
+}
 
 function cloneTask<T extends GameState['stack'][number]>(t: T): T {
   const c = { ...t };
@@ -72,10 +80,24 @@ export function tollOf(s: GameState, tile: number, owner = s.owner[tile], lvl = 
     const held = heldInRegion(s, t.region, owner, tile);
     const monopoly = held >= fold(p, 'monopolyNeed', BAL.monopolyNeed, null);
     if (monopoly) v *= BAL.monopoly;
-    v = fold(p, 'cityToll', v, { s, tile, owner, monopoly, held });
+    v = fold(p, 'cityToll', v, { s, tile, owner, monopoly, held, lvl });
     if (s.festival === t.region) v *= BAL.festival;
   }
   return round(v * inflation(s.round));
+}
+
+/** 총자산이 살아 있는 사람 중 가장 적은가 (같아도 꼴찌로 친다) */
+export function isLast(s: GameState, seat: number): boolean {
+  const mine = assets(s, seat);
+  return s.players.every((p, i) => i === seat || !p.alive || assets(s, i) >= mine);
+}
+/** 이 사람이 이 칸에서 실제로 낼 통행료 */
+export function tollFor(s: GameState, seat: number, tile: number): number {
+  const v = tollOf(s, tile);
+  const p = s.players[seat];
+  if (v <= 0) return v;
+  if (BOARD[tile].kind === 'transport' && flag(p, 'transit')) return 0;
+  return flag(p, 'underdog') && isLast(s, seat) ? round(v * (1 - AUG.underdogOff)) : v;
 }
 
 export const landCost = (p: Player, tile: number): number =>
@@ -130,6 +152,23 @@ export const owned = (s: GameState, seat: number): number[] => {
 export const coTargets = (s: GameState, seat: number): number[] =>
   CITIES.filter((t) => s.owner[t] >= 0 && s.owner[t] !== seat);
 
+/** 수도로 정할 수 있는 내 도시 */
+export const capTargets = (s: GameState, seat: number): number[] => CITIES.filter((t) => s.owner[t] === seat);
+
+/** 맞교환으로 줄 수 있는 내 도시와 받을 수 있는 상대 도시 */
+export function swapTargets(s: GameState, seat: number): { give: number[]; take: number[] } {
+  const free = (t: number): boolean => s.players[s.owner[t]].cap !== t;
+  return {
+    give: CITIES.filter((t) => s.owner[t] === seat && free(t)),
+    take: CITIES.filter((t) => s.owner[t] >= 0 && s.owner[t] !== seat && s.lvl[t] <= BAL.takeoverMaxLevel
+      && !flag(s.players[s.owner[t]], 'noTakeover') && free(t)),
+  };
+}
+export const canSwap = (s: GameState, seat: number): boolean => {
+  const x = swapTargets(s, seat);
+  return x.give.length > 0 && x.take.length > 0;
+};
+
 export function rank(s: GameState): { ranking: number[]; winners: number[] } {
   const key = s.players.map((p, i) => ({ i, out: p.alive ? Infinity : p.out, a: p.alive ? assets(s, i) : 0, c: p.cash }));
   key.sort((x, y) => (x.out !== y.out ? (y.out > x.out ? 1 : -1) : y.a - x.a || y.c - x.c || x.i - y.i));
@@ -146,6 +185,7 @@ export const teleportReady = (s: GameState, seat: number): boolean => {
 };
 export const proxyReady = (s: GameState, seat: number): boolean =>
   flag(s.players[seat], 'proxy') && s.round >= s.players[seat].proxyAt;
+export const rerollReady = (s: GameState, p: Player): boolean => flag(p, 'reroll') && s.round >= p.rerollAt;
 export const nudgeReady = (s: GameState, p: Player): boolean => flag(p, 'nudge') && s.round >= p.nudgeAt;
 export const fourthReady = (s: GameState, p: Player): boolean => flag(p, 'fourth') && s.round >= p.fourthAt;
 export const heldEscape = (p: Player): string | undefined => p.held.find((h) => h.startsWith('escape'));

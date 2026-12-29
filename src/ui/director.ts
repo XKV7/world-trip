@@ -274,6 +274,15 @@ export class Director {
       case 'co':
         await this.show(ev.end ? '공동 명의 종료' : '공동 명의', `${this.name(ev.seat)} · ${BOARD[ev.tile].name}`, 700, false, ev.seat);
         break;
+      case 'cap':
+        await this.show(ev.end ? '수도 해제' : `수도 ${BOARD[ev.tile].name}`, this.name(ev.seat), 800, !ev.end, ev.seat);
+        break;
+      case 'swap':
+        sound.play('buy');
+        stage.focus(ev.tile);
+        await Promise.all([board.raiseFlag(ev.tile, ev.seat), board.raiseFlag(ev.give, ev.from)]);
+        await this.show('맞교환', `${this.name(ev.seat)} ${BOARD[ev.give].name} ↔ ${this.name(ev.from)} ${BOARD[ev.tile].name}`, 1300, false, ev.seat);
+        break;
       case 'news': await this.news(ev.id, ev.region); fx.snow = ev.id === 'snow'; break;
       case 'revive':
         sound.play('big');

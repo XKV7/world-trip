@@ -10,7 +10,7 @@ import type { GameState, MoneyWhy, Player } from './types';
 /** 유일한 반올림 */
 export const round = (x: number): number => Math.floor(x + 0.5);
 
-export interface TollCtx { s: GameState; tile: number; owner: number; monopoly: boolean; held: number }
+export interface TollCtx { s: GameState; tile: number; owner: number; monopoly: boolean; held: number; lvl: number }
 
 interface NumHooks {
   /** 월급. ctx = 정확히 도착했는가 */
@@ -47,6 +47,10 @@ const NUM: { [H in NumHook]: readonly (readonly [AugId, (v: number, ctx: NumHook
     ['landlord', (v) => v * AUG.landlord],
     ['alley', (v, c) => (BOARD[c.tile].price <= AUG.alleyMax ? v * AUG.alleyMult : v)],
     ['district', (v, c) => (!c.monopoly && c.held === 2 ? v * AUG.districtMult : v)],
+    ['villa', (v, c) => (c.lvl === 1 ? v * AUG.villaMult : v)],
+    ['buzz', (v, c) => v * (1 + AUG.buzzStep * Math.min(AUG.buzzMax, c.s.buzz[c.tile] ?? 0))],
+    ['capital', (v, c) => (c.s.players[c.owner].cap === c.tile ? v * AUG.capitalMult : v)],
+    ['globe', (v, c) => (regionsHeld(c.s, c.owner) >= AUG.globeRegions ? v * AUG.globeMult : v)],
   ],
   transportToll: [['tycoon', (v) => v * AUG.transportMult]],
   sellRate: [['used', () => AUG.usedRate]],
@@ -87,6 +91,15 @@ const FLAGS = {
   revive: 'revive',
   autobuild: 'autobuild',
   coown: 'coown',
+  transit: 'transit',
+  plusone: 'plusone',
+  buzz: 'buzz',
+  underdog: 'underdog',
+  tollgate: 'tollgate',
+  swap: 'swap',
+  capital: 'capital',
+  copycat: 'copycat',
+  vip: 'vip',
 } as const satisfies Record<string, AugId>;
 export type Flag = keyof typeof FLAGS;
 export const flag = (p: Player, f: Flag): boolean => p.augs.includes(FLAGS[f]);
@@ -95,7 +108,14 @@ export const flagAug = (f: Flag): AugId => FLAGS[f];
 /** 은행이 돈을 주는 효과 */
 interface CashHooks {
   gain: null;
-  passStart: null;
+  /** ctx = 내 도시가 있는 지역 수 */
+  passStart: number;
+  /** 갇힌 채 턴 시작 */
+  jailTurn: null;
+  news: null;
+  cardUsed: null;
+  /** 상대가 내 교통 칸을 지나감 */
+  gate: null;
   /** 주사위 확정 */
   dice: { sum: number; match: number; single: boolean };
   /** 열쇠 카드로 받은 돈 */
@@ -113,7 +133,14 @@ type CashRow<C> = readonly [AugId, MoneyWhy, (p: Player, ctx: C) => number];
 
 const CASH: { [H in CashHook]: readonly CashRow<CashHooks[H]>[] } = {
   gain: [['emergency', 'emergency', () => AUG.emergency]],
-  passStart: [['investor', 'interest', (p) => Math.min(AUG.interestMax, round(p.cash * AUG.interest))]],
+  passStart: [
+    ['investor', 'interest', (p) => Math.min(AUG.interestMax, round(p.cash * AUG.interest))],
+    ['agency', 'agency', (_, n) => n * AUG.agencyCash],
+  ],
+  jailTurn: [['island', 'island', () => AUG.islandCash]],
+  news: [['subscriber', 'subscriber', () => AUG.newsCash]],
+  cardUsed: [['saboteur', 'saboteur', () => AUG.cardCash]],
+  gate: [['tollgate', 'tollgate', () => AUG.gateCash]],
   dice: [
     ['hunter', 'hunter', (_, c) => (!c.single && c.match >= 2 ? AUG.doubleHunter : 0)],
     ['longhaul', 'longhaul', (_, c) => (c.sum >= AUG.longMin ? AUG.longCash : 0)],
@@ -142,6 +169,15 @@ export const cardsOnGain = (id: AugId): number => (id === 'smuggler' ? AUG.smugg
 export const cardsOnVictim = (p: Player): number => (p.augs.includes('revenge') ? 1 : 0);
 export const passesOnGain = (id: AugId): number => (id === 'freepass' ? AUG.freePasses : 0);
 
+/** 시작 때는 아무도 땅이 없어 쓸 수 없는 증강 */
+export const NOT_AT_START: ReadonlySet<AugId> = new Set<AugId>(['swap']);
+
+/** 도시를 가진 지역 수 */
+export function regionsHeld(s: GameState, seat: number): number {
+  let n = 0;
+  for (const r of REGION_TILES) for (const t of r) if (s.owner[t] === seat) { n++; break; }
+  return n;
+}
 /** 지역에서 가진 도시 수 */
 export function heldInRegion(s: GameState, region: number, seat: number, assume = -1): number {
   let n = 0;

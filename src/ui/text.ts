@@ -26,6 +26,7 @@ const WHY: Partial<Record<MoneyWhy, string>> = {
   keyTax: '건물 비용', keyGift: '축하금', aid: '국제 원조', augFull: '증강이 가득 차서', emergency: '비상금', insurance: '여행자 보험', attraction: '관광 명소',
   interest: '이자', hunter: '더블 헌터', longhaul: '장거리 노선', shorthaul: '단거리 노선', revenge: '앙갚음', premium: '권리금',
   revive: '두 번째 인생', proxy: '대납', coown: '공동 명의', meal: '기내식',
+  island: '무인도 별장', subscriber: '뉴스 구독', saboteur: '방해 보조금', tollgate: '톨게이트', agency: '여행사', copycat: '복제',
 };
 export const NOTICE: Readonly<Record<NoticeCode, string>> = {
   noCash: '살 돈이 모자라 지나친다',
@@ -42,6 +43,11 @@ export const NOTICE: Readonly<Record<NoticeCode, string>> = {
   coWait: '고를 상대 도시가 아직 없다. 생기면 고른다',
   mineImmune: '방탄 여권으로 지뢰를 지나친다',
   barricadeImmune: '방탄 여권으로 바리케이드를 통과한다',
+  transit: '환승 할인으로 통행료를 내지 않는다',
+  capital: '수도라서 인수할 수 없다',
+  capWait: '아직 내 도시가 없다. 생기면 수도를 고른다',
+  swapWait: '아직 맞바꿀 도시가 없다. 생기면 내 턴에 고른다',
+  copyNone: '복제할 증강이 없어 돈으로 받는다',
   lostExtra: '우주여행을 예약해 추가 턴은 사라진다',
   transportNoTakeover: '교통은 인수할 수 없다',
   takeoverCash: '인수하기엔 현금이 모자란다',
@@ -87,6 +93,8 @@ export function logLine(ev: Ev, name: (seat: number) => string): string | null {
     case 'extra': return `${N}, 한 턴 더`;
     case 'augGet': return `${N} 증강: ${AUG_BY_ID[ev.id].name}`;
     case 'co': return ev.end ? `${BOARD[ev.tile].name} 공동 명의가 끝났다` : `${josa(N, '이/가')} ${BOARD[ev.tile].name} 공동 명의`;
+    case 'cap': return ev.end ? `${josa(BOARD[ev.tile].name, '은/는')} 이제 수도가 아니다` : `${josa(N, '이/가')} ${josa(BOARD[ev.tile].name, '을/를')} 수도로 정했다`;
+    case 'swap': return `${josa(N, '이/가')} ${BOARD[ev.give].name}, ${name(ev.from)}의 ${josa(BOARD[ev.tile].name, '을/를')} 맞바꿨다`;
     case 'revive': return `${josa(N, '이/가')} 두 번째 인생을 시작한다`;
     case 'bankrupt': return `${N} 파산`;
     case 'notice': return N ? `${N}: ${NOTICE[ev.code]}` : NOTICE[ev.code];

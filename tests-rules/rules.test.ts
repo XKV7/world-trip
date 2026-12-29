@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { assertFails, assertSucceeds, initializeTestEnvironment, type RulesTestEnvironment } from '@firebase/rules-unit-testing';
-import { get, ref, remove, serverTimestamp, set, update, type Database } from 'firebase/database';
+import { get, limitToLast, orderByChild, query, ref, remove, serverTimestamp, set, update, type Database } from 'firebase/database';
 import { afterAll, beforeAll, beforeEach, describe, it } from 'vitest';
 
 let env: RulesTestEnvironment;
@@ -231,5 +231,56 @@ describe('채팅', () => {
     await assertFails(remove(at('kim', '/chat/-Nabcdefghijklmnopqr')));
     await playing('s0', { 'meta/created': Date.now() - 90_000_000 });
     await assertFails(talk('kim', 's1'));
+  });
+});
+
+describe('열린 방 목록', () => {
+  const made = Date.now() - 1000;
+  const line = { name: 'host', n: 2, mode: 'r30', at: made };
+  const entry = (uid: string): ReturnType<typeof ref> => ref(db(uid), `open/${CODE}`);
+  const lobby = (o: Record<string, unknown> = {}): Promise<void> => playing('s0', { 'meta/status': 'lobby', 'meta/created': made, 'meta/open': true, ...o });
+  it('방장만 열린 대기실을 사실대로 올릴 수 있다', async () => {
+    await lobby();
+    await assertFails(set(entry('kim'), line));
+    for (const o of [{ name: '가짜' }, { n: 5 }, { n: 0 }, { mode: 'r15' }, { at: made + 1 }, { extra: 1 }]) await assertFails(set(entry('host'), { ...line, ...o }));
+    await assertSucceeds(set(entry('host'), line));
+    await assertSucceeds(set(entry('host'), { ...line, n: 3 }));
+  });
+  it('잠긴 방, 시작한 방, 만료된 방, 없는 방은 올릴 수 없다', async () => {
+    await lobby({ 'meta/open': null });
+    await assertFails(set(entry('host'), line));
+    await lobby({ 'meta/status': 'playing' });
+    await assertFails(set(entry('host'), line));
+    const old = Date.now() - 90_000_000;
+    await lobby({ 'meta/created': old });
+    await assertFails(set(entry('host'), { ...line, at: old }));
+    await assertFails(set(ref(db('host'), 'open/ZZZZZ'), line));
+  });
+  it('남이 살아 있는 대기실을 내릴 수 없고, 시작했거나 만료된 것은 내릴 수 있다', async () => {
+    await lobby();
+    await set(entry('host'), line);
+    await assertFails(remove(entry('stranger')));
+    await assertSucceeds(remove(entry('host')));
+    await set(entry('host'), line);
+    await env.withSecurityRulesDisabled((c) => set(ref(c.database() as unknown as Database, `rooms/${CODE}/meta/status`), 'playing'));
+    await assertSucceeds(remove(entry('stranger')));
+  });
+  it('목록은 로그인한 사람이 30개까지만 읽고, 방 안은 여전히 못 본다', async () => {
+    await lobby();
+    await set(entry('host'), line);
+    const top = (uid: string, n: number): ReturnType<typeof query> => query(ref(db(uid), 'open'), orderByChild('at'), limitToLast(n));
+    await assertSucceeds(get(top('stranger', 30)));
+    await assertFails(get(top('stranger', 31)));
+    await assertFails(get(ref(db('stranger'), 'open')));
+    await assertFails(get(query(ref(env.unauthenticatedContext().database() as unknown as Database, 'open'), orderByChild('at'), limitToLast(30))));
+    await assertFails(get(at('stranger')));
+  });
+  it('열린 방 만들기와 승계는 되고, 승계하면서 공개 여부는 못 바꾼다', async () => {
+    await assertSucceeds(update(at('host'), { meta: { host: 'host', seat: 's0', status: 'lobby', mode: 'r30', created: now, open: true }, 'players/s0': seat('host') }));
+    await lobby({ 'meta/open': null, 'players/s0/online': false });
+    await assertFails(update(at('kim', '/meta'), { host: 'kim', seat: 's1', open: true }));
+    await assertSucceeds(update(at('kim', '/meta'), { host: 'kim', seat: 's1' }));
+    await lobby({ 'players/s0/online': false });
+    await assertSucceeds(update(at('kim', '/meta'), { host: 'kim', seat: 's1' }));
   });
 });

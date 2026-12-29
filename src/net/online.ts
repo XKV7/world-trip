@@ -7,7 +7,7 @@ import { initializeApp } from 'firebase/app';
 import { browserLocalPersistence, connectAuthEmulator, getAuth, setPersistence, signInAnonymously } from 'firebase/auth';
 import {
   connectDatabaseEmulator, type Database, get, getDatabase, goOffline, goOnline, limitToLast, onChildAdded, onChildRemoved,
-  onDisconnect, onValue, orderByKey, push, query, ref, remove, serverTimestamp, set, startAt, type Unsubscribe, update,
+  onDisconnect, onValue, orderByChild, orderByKey, push, query, ref, remove, serverTimestamp, set, startAt, type Unsubscribe, update,
 } from 'firebase/database';
 import type { ModeId } from '../data/balance';
 import { fixLook, type Look } from '../data/looks';
@@ -19,7 +19,9 @@ import type { AiLevel, Chat, Msg, Seat, Session, Step } from './session';
 export type SeatKey = 's0' | 's1' | 's2' | 's3';
 export const SEAT_KEYS: readonly SeatKey[] = ['s0', 's1', 's2', 's3'];
 export interface PlayerNode { uid?: string; name: string; look: string; ai?: AiLevel; online?: boolean; left?: number }
-export interface MetaNode { host: string; seat: SeatKey; status: 'lobby' | 'playing'; mode: ModeId; created: number }
+export interface MetaNode { host: string; seat: SeatKey; status: 'lobby' | 'playing'; mode: ModeId; created: number; open?: true }
+/** 열린 방 목록의 한 줄 */
+export interface OpenNode { name: string; n: number; mode: ModeId; at: number }
 interface StateNode { v: number; game: number; order: string; actor: SeatKey; json: string; over: boolean }
 interface ChatNode { seat: SeatKey; name: string; text: string; at: number }
 interface ActionNode { a: string; uid: string; at: number; h: number }
@@ -79,6 +81,8 @@ export class Room implements Chat {
   onGone: (why: string) => void = () => {};
   session: OnlineSession | null = null;
   onMessage: () => void = () => {};
+  private listed: OpenNode | null = null;
+  private listWait = 0;
   private chat = new Map<string, ChatNode>();
   private subs: Unsubscribe[] = [];
   private offset = 0;
@@ -89,21 +93,30 @@ export class Room implements Chat {
 
   private constructor(readonly db: Database, readonly uid: string, readonly code: string) {}
 
-  static async create(name: string, look: Look, mode: ModeId): Promise<Room> {
+  /** 열린 방 목록을 지켜본다. 최근 것부터 */
+  static async watchOpen(show: (rooms: (OpenNode & { code: string })[]) => void, fail: (e: Error) => void): Promise<Unsubscribe> {
+    const { db } = await connect();
+    return onValue(query(ref(db, 'open'), orderByChild('at'), limitToLast(30)), (s) => {
+      const all = Object.entries((s.val() ?? {}) as Record<string, OpenNode>).map(([code, r]) => ({ ...r, code }));
+      for (const r of all) if (Date.now() - r.at > DAY) void remove(ref(db, `open/${r.code}`)).catch(() => {});
+      show(all.filter((r) => Date.now() - r.at <= DAY).sort((a, b) => b.at - a.at));
+    }, fail);
+  }
+  static async create(name: string, look: Look, mode: ModeId, open: boolean): Promise<Room> {
     const { db, uid } = await connect();
     void sweep(db);
     for (let i = 0; i < 6; i++) {
       const code = Array.from(crypto.getRandomValues(new Uint8Array(5)), (b) => CODE_CHARS[b % CODE_CHARS.length]).join('');
       try {
         await update(ref(db, `rooms/${code}`), {
-          meta: { host: uid, seat: 's0', status: 'lobby', mode, created: serverTimestamp() },
+          meta: { host: uid, seat: 's0', status: 'lobby', mode, created: serverTimestamp(), ...(open ? { open } : {}) },
           'players/s0': { uid, name, look: look.join(), online: true },
         });
       } catch { continue; }
       void set(ref(db, `index/${Math.floor(Date.now() / DAY)}/${code}`), true).catch(() => {});
       return new Room(db, uid, code).open();
     }
-    throw new Error('방을 만들지 못했다. 잠시 뒤 다시 해 본다.');
+    throw new Error(open ? '열린 방을 만들지 못했다. Firebase 보안 규칙을 새것으로 게시했는지 확인한다.' : '방을 만들지 못했다. 잠시 뒤 다시 해 본다.');
   }
   static async join(code: string, name: string, look: Look): Promise<Room> {
     const { db, uid } = await connect();
@@ -153,6 +166,7 @@ export class Room implements Chat {
         if (this.linked && this.players[this.mySeat]?.online === false) void this.link(true);
         this.changed();
       }, lost),
+      onValue(ref(this.db, `open/${this.code}`), (v) => { this.listed = v.val() as OpenNode | null; }, () => {}),
       onChildAdded(talk, (s) => { this.chat.set(s.key!, s.val() as ChatNode); this.onMessage(); }),
       // 50개를 넘겨 밀려난 것과, 먼저 보여줬다가 서버가 거절한 내 말
       onChildRemoved(talk, (s) => { this.chat.delete(s.key!); this.onMessage(); }),
@@ -173,8 +187,24 @@ export class Room implements Chat {
   private changed(): void {
     if (this.closed) return;
     this.onChange();
+    this.list();
     this.session?.refresh();
     if (this.meta.status === 'playing' && !this.session && !this.opening) void this.enter();
+  }
+  /** 방장이 목록을 방과 맞춘다. 시작하면 내리고, 방장이 끊기면 서버가 내린다 (이어받은 방장이 다시 올린다) */
+  private list(): void {
+    if (this.closed || !this.linked || !this.isHost || Date.now() < this.listWait) return;
+    const at = ref(this.db, `open/${this.code}`);
+    const { open, status, mode, created } = this.meta;
+    const host = this.players[this.meta.seat];
+    if (!open || status !== 'lobby' || !host || this.expired) {
+      if (this.listed) void remove(at).catch(() => {});
+      return;
+    }
+    const want: OpenNode = { name: host.name, n: Object.keys(this.players).length, mode, at: created };
+    const now = this.listed;
+    if (now && now.name === want.name && now.n === want.n && now.mode === want.mode) return;
+    onDisconnect(at).remove().then(() => set(at, want)).catch(() => { this.listWait = Date.now() + 5000; });
   }
   private async enter(): Promise<void> {
     this.opening = true;
@@ -199,6 +229,7 @@ export class Room implements Chat {
     return !!p && !p.ai && p.online === false && this.now - (p.left ?? 0) > STAND_IN;
   }
   private tick(): void {
+    this.list();
     this.session?.refresh();
     const h = this.players[this.meta.seat];
     if (!this.linked || this.isHost || (h?.online && h.uid === this.meta.host)) { this.hostGone = 0; return; }
@@ -259,7 +290,10 @@ export class Room implements Chat {
     if (!k) return;
     try {
       await onDisconnect(this.at(`/players/${k}`)).cancel();
-      if (lobby) await remove(this.at(`/players/${k}`));
+      if (lobby) {
+        if (this.isHost && this.meta.open) await remove(ref(this.db, `open/${this.code}`)).catch(() => {});
+        await remove(this.at(`/players/${k}`));
+      }
       else await update(this.at(`/players/${k}`), { online: false, left: 1 });
     } catch { /* 이미 끊김 */ }
   }

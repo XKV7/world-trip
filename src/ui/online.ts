@@ -1,4 +1,5 @@
 /** 온라인 방: 만들기, 코드나 링크로 들어가기, 대기실 (최대 4명) */
+import { MODES } from '../data/balance';
 import { fixLook, type Look, randomLook } from '../data/looks';
 import { cleanCode } from '../net/config';
 import { type OnlineSession, Room, SEAT_KEYS, type SeatKey } from '../net/online';
@@ -29,10 +30,15 @@ export class Online {
   private room: Room | null = null;
   private note = '';
   private nameTimer = 0;
+  /** 친구가 보낸 링크로 왔는가 */
+  private invited: boolean;
+  /** 열린 방 목록 구독 끊기 */
+  private off: () => void = () => {};
   private chat: ReturnType<typeof chatBox> | null = null;
 
   constructor(private root: HTMLElement, private stage: Stage, private play: (s: Session) => void, private back: () => void, code = '') {
     root.replaceChildren(h('div', { class: 'home' }, this.box));
+    this.invited = !!code;
     if (code) void this.resume(code); else this.door('');
   }
 
@@ -47,32 +53,59 @@ export class Online {
   private busy(text: string): void {
     this.box.replaceChildren(h('div', { class: 'wait' }, h('span', { class: 'dots', 'aria-hidden': 'true' }), text));
   }
-  private leave(): void { setRoomUrl(null); this.back(); }
+  private leave(): void { this.off(); setRoomUrl(null); this.back(); }
 
-  /** 이름과 외형을 정하고 방을 만들거나 들어간다 */
+  /** 이름과 외형을 정하고, 방을 만들거나 열린 방을 골라 들어가거나 코드로 들어간다 */
   private door(code: string): void {
+    this.off();
     const look = myLook();
     const name = h('input', { value: settings.name, maxlength: 8, placeholder: '이름', 'aria-label': '내 이름', oninput: () => saveSettings({ name: name.value.trim() }) });
-    const codeIn = h('input', { class: 'codein', value: code, maxlength: 8, placeholder: '방 코드', 'aria-label': '방 코드', autocapitalize: 'characters', autocomplete: 'off', spellcheck: 'false' });
+    const codeIn = h('input', { class: 'codein', value: code, maxlength: 8, placeholder: this.invited ? '방 코드' : '잠긴 방 코드', 'aria-label': '방 코드', autocapitalize: 'characters', autocomplete: 'off', spellcheck: 'false' });
     const who = (): string => settings.name || '여행자';
     const go = async (text: string, f: () => Promise<Room>): Promise<void> => {
       this.note = '';
+      this.off();
       this.busy(text);
       try { this.enter(await slow(f())); } catch (e) { this.note = why(e); this.door(codeIn.value); }
     };
+    const enter = (c: string): void => void go('들어가는 중', () => Room.join(c, who(), myLook()));
     const join = (): void => {
       const c = cleanCode(codeIn.value);
       if (c.length < 5) { this.note = '방 코드는 5글자다.'; this.door(codeIn.value); return; }
-      void go('들어가는 중', () => Room.join(c, who(), myLook()));
+      enter(c);
     };
     codeIn.addEventListener('keydown', (e) => { if (e.key === 'Enter') join(); });
-    const make = btn('새 방 만들기', () => void go('방을 만드는 중', () => Room.create(who(), myLook(), 'r30')), code ? 'ghost wide' : 'main wide');
+    const make = (open: boolean, label: string, sub: string): HTMLButtonElement =>
+      btn([h('span', {}, label), h('small', {}, sub)], () => void go('방을 만드는 중', () => Room.create(who(), myLook(), 'r30', open)), `two ${this.invited ? '' : 'main'}`);
     this.box.replaceChildren(
-      h('header', {}, h('h2', {}, code ? '친구 방에 들어가기' : '온라인으로 하기'), btn('뒤로', () => this.leave(), 'small ghost')),
+      h('header', {}, h('h2', {}, this.invited ? '친구 방에 들어가기' : '온라인으로 하기'), btn('뒤로', () => this.leave(), 'small ghost')),
       h('div', { class: 'seat' }, face(this.stage, look, () => dressUp(this.root, this.stage, 0, who(), look, (l) => { saveSettings({ look: [...l] }); this.door(codeIn.value); }), '나'), name),
-      h('div', { class: 'seat' }, codeIn, btn('들어가기', join, code ? 'main' : '')),
+      this.invited ? '' : this.openRooms(enter),
+      h('div', { class: 'seat' }, codeIn, btn('들어가기', join, this.invited ? 'main' : '')),
       this.note ? h('p', { class: 'warn', role: 'alert' }, this.note) : '',
-      make);
+      h('div', { class: 'makes' }, make(true, '열린 방 만들기', '목록에 보이고 누구나 들어온다'), make(false, '잠긴 방 만들기', '코드나 링크로만 들어온다')));
+  }
+
+  /** 열린 방 목록. 새 방이 생기거나 사람이 늘면 바로 바뀐다 */
+  private openRooms(enter: (code: string) => void): HTMLElement {
+    const list = h('div', { class: 'rooms', 'aria-live': 'polite' }, h('p', { class: 'fine' }, '열린 방을 찾는 중'));
+    const say = (t: string): void => list.replaceChildren(h('p', { class: 'fine' }, t));
+    let off: () => void = () => {};
+    let gone = false;
+    this.off = () => { gone = true; off(); };
+    slow(new Promise<void>((ok, no) => {
+      Room.watchOpen((rooms) => {
+        ok();
+        if (gone) return;
+        if (!rooms.length) { say('지금은 열린 방이 없다. 아래에서 만들 수 있다.'); return; }
+        list.replaceChildren(...rooms.map((r) => btn([
+          h('b', {}, `${r.name}의 방`), h('span', { class: 'fine' }, MODES[r.mode].name), h('span', { class: 'count' }, `${r.n}/4`), h('span', { class: 'go' }, r.n < 4 ? '들어가기' : '꽉 참'),
+        ], () => enter(r.code), 'room', { disabled: r.n >= 4 })));
+      }, no).then((f) => { if (gone) f(); else off = f; }, no);
+    })).catch((e: unknown) => {
+      if (!gone) say(/permission/i.test(String(e)) ? '열린 방 목록을 볼 수 없다. Firebase 보안 규칙을 새것으로 게시했는지 확인한다.' : why(e));
+    });
+    return h('section', {}, h('h3', {}, '열린 방'), list);
   }
 
   private enter(room: Room): void {
@@ -108,7 +141,7 @@ export class Online {
     const waiting = room.meta.status === 'playing' ? '게임을 불러오는 중' : host ? '' : '방장이 시작하기를 기다리는 중';
     this.box.replaceChildren(
       h('header', {}, h('h2', {}, '대기실'), btn('나가기', () => { void room.leave(); this.leave(); }, 'small ghost')),
-      h('div', { class: 'roomcode' }, h('span', {}, h('small', {}, '방 코드'), h('b', {}, room.code)), copy,
+      h('div', { class: 'roomcode' }, h('span', {}, h('small', {}, room.meta.open ? '열린 방 · 코드' : '잠긴 방 · 코드'), h('b', {}, room.code)), copy,
         typeof navigator.share === 'function' ? btn('보내기', () => void navigator.share({ title: '지구 한바퀴', text: `방 코드 ${room.code}`, url: link }).catch(() => {}), 'small') : null),
       h('div', { class: 'seats' }, SEAT_KEYS.map((k) => this.seat(k, filled.indexOf(k), host, typing))),
       host ? modePicker(room.meta.mode, (m) => room.setMode(m)) : modePicker(room.meta.mode, () => {}, true),

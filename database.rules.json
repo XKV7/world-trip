@@ -13,6 +13,22 @@
       }
     },
 
+    // 열린 방 목록. 로그인한 사람은 최근 30개까지 읽고, 그 방의 방장만 올린다. 시작했거나 만료됐거나 없는 방은 누구나 내릴 수 있다
+    "open": {
+      ".read": "auth != null && query.limitToLast <= 30",
+      ".indexOn": "at",
+      "$code": {
+        ".read": "auth != null",
+        ".write": "auth != null && ((newData.exists() && root.child('rooms/' + $code + '/meta/host').val() == auth.uid && root.child('rooms/' + $code + '/meta/open').val() == true && root.child('rooms/' + $code + '/meta/status').val() == 'lobby' && root.child('rooms/' + $code + '/meta/created').val() > now - 86400000) || (!newData.exists() && (root.child('rooms/' + $code + '/meta/host').val() == auth.uid || root.child('rooms/' + $code + '/meta/status').val() != 'lobby' || root.child('rooms/' + $code + '/meta/created').val() < now - 86400000)))",
+        ".validate": "newData.hasChildren(['name', 'n', 'mode', 'at'])",
+        "name": { ".validate": "newData.val() == root.child('rooms/' + $code + '/players/' + root.child('rooms/' + $code + '/meta/seat').val() + '/name').val()" },
+        "n": { ".validate": "newData.val() == 1 || newData.val() == 2 || newData.val() == 3 || newData.val() == 4" },
+        "mode": { ".validate": "newData.val() == root.child('rooms/' + $code + '/meta/mode').val()" },
+        "at": { ".validate": "newData.val() == root.child('rooms/' + $code + '/meta/created').val()" },
+        "$other": { ".validate": false }
+      }
+    },
+
     "rooms": {
       "$code": {
         // 자리에 앉은 사람만 읽는다
@@ -23,13 +39,15 @@
 
         "meta": {
           // 만들기 / 방장이 옵션과 상태를 바꾸기 / 방장이 끊겼을 때 다른 참가자가 이어받기
-          ".write": "auth != null && newData.exists() && ((!data.exists() && !data.parent().exists() && newData.child('host').val() == auth.uid && newData.child('seat').val() == 's0' && newData.child('status').val() == 'lobby' && newData.child('created').val() == now) || (data.child('host').val() == auth.uid && newData.child('host').val() == auth.uid && newData.child('created').val() == data.child('created').val() && (newData.child('status').val() == data.child('status').val() || (newData.child('status').val() == 'playing' && newData.parent().child('state').exists()))) || (data.parent().child('players/' + data.child('seat').val() + '/online').val() != true && data.parent().child('players/' + newData.child('seat').val() + '/uid').val() == auth.uid && newData.child('host').val() == auth.uid && newData.child('created').val() == data.child('created').val() && newData.child('status').val() == data.child('status').val() && newData.child('mode').val() == data.child('mode').val()))",
+          ".write": "auth != null && newData.exists() && ((!data.exists() && !data.parent().exists() && newData.child('host').val() == auth.uid && newData.child('seat').val() == 's0' && newData.child('status').val() == 'lobby' && newData.child('created').val() == now) || (data.child('host').val() == auth.uid && newData.child('host').val() == auth.uid && newData.child('created').val() == data.child('created').val() && (newData.child('status').val() == data.child('status').val() || (newData.child('status').val() == 'playing' && newData.parent().child('state').exists()))) || (data.parent().child('players/' + data.child('seat').val() + '/online').val() != true && data.parent().child('players/' + newData.child('seat').val() + '/uid').val() == auth.uid && newData.child('host').val() == auth.uid && newData.child('created').val() == data.child('created').val() && newData.child('status').val() == data.child('status').val() && newData.child('mode').val() == data.child('mode').val() && newData.child('open').val() == data.child('open').val()))",
           ".validate": "newData.hasChildren(['host', 'seat', 'status', 'mode', 'created'])",
           "host": { ".validate": "newData.isString()" },
           "seat": { ".validate": "newData.isString() && newData.val().matches(/^s[0-3]$/) && newData.parent().parent().child('players/' + newData.val() + '/uid').val() == newData.parent().child('host').val()" },
           "status": { ".validate": "newData.val() == 'lobby' || newData.val() == 'playing'" },
           "mode": { ".validate": "newData.val() == 'r30' || newData.val() == 'r15' || newData.val() == 'last'" },
           "created": { ".validate": "newData.isNumber()" },
+          // 열린 방이면 true, 잠긴 방이면 없다
+          "open": { ".validate": "newData.val() == true" },
           "$other": { ".validate": false }
         },
 

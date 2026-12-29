@@ -9,11 +9,11 @@ const evalS = <T>(p: Page, f: string): Promise<T> => p.evaluate(`((s) => ${f})((
 const version = (p: Page): Promise<number> => evalS(p, 's ? s.version : 0');
 const round = (p: Page): Promise<number> => evalS(p, 's.state.round');
 
-async function create(p: Page, name: string): Promise<string> {
+async function create(p: Page, name: string, kind = '잠긴'): Promise<string> {
   await p.goto(`/?${Q}`);
   await p.getByRole('button', { name: '온라인으로 하기' }).click();
   await p.getByLabel('내 이름').fill(name);
-  await p.getByRole('button', { name: '새 방 만들기' }).click();
+  await p.getByRole('button', { name: `${kind} 방 만들기` }).click();
   await expect(p.locator('.roomcode b')).toHaveText(/^[A-HJ-NP-Z2-9]{5}$/);
   return (await p.locator('.roomcode b').textContent())!;
 }
@@ -22,12 +22,12 @@ async function joinByCode(p: Page, name: string, code: string): Promise<void> {
   await p.getByRole('button', { name: '온라인으로 하기' }).click();
   await p.getByLabel('내 이름').fill(name);
   await p.getByLabel('방 코드').fill(code.toLowerCase());
-  await p.getByRole('button', { name: '들어가기' }).click();
+  await p.getByRole('button', { name: '들어가기', exact: true }).click();
 }
 async function joinByLink(p: Page, name: string, code: string): Promise<void> {
   await p.goto(`/?${Q}&room=${code}`);
   await p.getByLabel('내 이름').fill(name);
-  await p.getByRole('button', { name: '들어가기' }).click();
+  await p.getByRole('button', { name: '들어가기', exact: true }).click();
 }
 async function say(p: Page, text: string): Promise<void> {
   await p.getByLabel('채팅 입력').fill(text);
@@ -171,6 +171,43 @@ test('네 명이 링크로 모여 함께 하고, 다섯 번째는 못 들어온�
   expect(errors.flat().filter((e) => !/PERMISSION_DENIED|permission_denied/.test(e))).toEqual([]);
   // 닫지 않으면 뒤이은 검사 동안에도 3D를 계속 그려 느려진다
   await Promise.all(pages.map((p) => p.context().close()));
+});
+
+test('열린 방은 목록에서 눌러 들어가고, 잠긴 방은 목록에 없다', async ({ browser }) => {
+  const pages = await Promise.all([0, 1, 2, 3].map(async () => (await browser.newContext({ viewport: { width: 700, height: 420 } })).newPage()));
+  const [a, b, c, d] = pages;
+  const errors = pages.map(watch);
+  const room = (p: Page, name: string) => p.getByRole('button', { name: `${name}의 방` });
+  await create(d, '잠금');
+  const code = await create(a, '열림', '열린');
+  for (const [p, name] of [[b, '손님'], [c, '구경']] as const) {
+    await p.goto(`/?${Q}`);
+    await p.getByRole('button', { name: '온라인으로 하기' }).click();
+    await p.getByLabel('내 이름').fill(name);
+    await expect(room(p, '열림')).toContainText('1/4');
+    await expect(room(p, '잠금')).toHaveCount(0);
+  }
+  // 코드 없이 들어간다. 보고 있던 사람의 목록은 저절로 바뀐다
+  await room(b, '열림').click();
+  await expect(b.locator('.roomcode b')).toHaveText(code);
+  await expect(room(c, '열림')).toContainText('2/4');
+  for (let i = 0; i < 2; i++) await a.getByRole('button', { name: 'AI 넣기' }).first().click();
+  await expect(room(c, '열림')).toContainText('꽉 참');
+  await expect(room(c, '열림')).toBeDisabled();
+  await a.getByRole('button', { name: '빼기' }).first().click();
+  await expect(room(c, '열림')).toContainText('3/4');
+  // 방장이 갑자기 꺼지면 내려가고, 남은 사람이 방장이 되어 다시 올린다
+  await a.context().close();
+  await expect(room(c, '열림')).toHaveCount(0);
+  await expect(room(c, '손님')).toContainText('4', { timeout: 20_000 });
+  await b.getByRole('button', { name: '내보내기' }).click();
+  await expect(room(c, '손님')).toContainText('2/4');
+  // 시작하면 목록에서 사라진다
+  await b.getByRole('button', { name: '2명으로 시작' }).click();
+  await expect(b.locator('.players')).toContainText('손님');
+  await expect(room(c, '손님')).toHaveCount(0);
+  expect(errors.flat().filter((e) => !/PERMISSION_DENIED|permission_denied/.test(e))).toEqual([]);
+  await Promise.all([b, c, d].map((p) => p.context().close()));
 });
 
 test('24시간 지난 방은 새 방을 만들 때 치우고, 만료됐다고 알린다', async ({ page, request }) => {

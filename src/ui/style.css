@@ -282,6 +282,10 @@ body[data-dress] .home { visibility: hidden; }
 .seat.empty { min-height: 48px; color: #6d6a5c; }
 .nomark { width: 20px; height: 20px; border: 2px dashed var(--line); border-radius: 5px; }
 .tagchip { background: var(--orange); color: #2b1500; border-radius: 6px; padding: 3px 8px; font-size: 13px; font-weight: 700; white-space: nowrap; }
+.rooms { display: grid; gap: 6px; max-height: 212px; overflow-y: auto; margin-top: 6px; padding-bottom: 3px; } .rooms > p { padding: 10px 0; }
+.room { display: flex; align-items: center; gap: 10px; text-align: left; box-shadow: none; width: 100%; } .room b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .room > span { white-space: nowrap; }
+.room .count { font-variant-numeric: tabular-nums; font-weight: 700; } .room .go { background: var(--ink); color: var(--paper); border-radius: 8px; padding: 4px 10px; font-size: 14px; } .room:disabled .go { background: none; color: inherit; }
+.makes { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .warn { color: var(--bad); font-weight: 600; }
 .unlinked::after { content: '연결이 끊겼다. 다시 잇는 중'; position: fixed; left: 50%; top: 42%; transform: translateX(-50%); background: var(--ink); color: var(--paper); padding: 12px 20px; border-radius: 12px; font-weight: 700; box-shadow: var(--shadow); pointer-events: none; z-index: 50; }
 .roomcode .btn { color: var(--ink); }

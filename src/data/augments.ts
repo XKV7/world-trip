@@ -1,7 +1,7 @@
 import { AUG } from './balance';
 
-export type Tier = 0 | 1 | 2;
-export const TIER_NAMES = ['실버', '골드', '프리즘'] as const;
+export type Tier = 0 | 1 | 2 | 3;
+export const TIER_NAMES = ['실버', '골드', '프리즘', '전설'] as const;
 
 const pct = (v: number): string => `${Math.round(v * 100)}%`;
 
@@ -79,10 +79,15 @@ const prism = def([
   ['vip', 'VIP 고객', '앞으로 나오는 증강 후보에 실버가 없다.'],
 ], 2);
 
-export type AugId = (typeof silver)[number]['id'] | (typeof gold)[number]['id'] | (typeof prism)[number]['id'];
+/** 바퀴 수와 상관없이 아주 드물게만 나온다 (BAL.legendOdds) */
+const legend = def([
+  ['timelord', '시간 여행자', `라운드마다 한 턴 더 하고, 월급이 ${AUG.timeSalary}배.`],
+], 3);
+
+export type AugId = (typeof silver)[number]['id'] | (typeof gold)[number]['id'] | (typeof prism)[number]['id'] | (typeof legend)[number]['id'];
 export interface AugDef { id: AugId; name: string; text: string; tier: Tier }
 
-export const AUGMENTS: readonly AugDef[] = [...silver, ...gold, ...prism];
+export const AUGMENTS: readonly AugDef[] = [...silver, ...gold, ...prism, ...legend];
 export const AUG_BY_ID = Object.fromEntries(AUGMENTS.map((a) => [a.id, a])) as Readonly<Record<AugId, AugDef>>;
-export const AUGS_BY_TIER: readonly (readonly AugId[])[] = [0, 1, 2].map((t) =>
+export const AUGS_BY_TIER: readonly (readonly AugId[])[] = [0, 1, 2, 3].map((t) =>
   AUGMENTS.filter((a) => a.tier === t).map((a) => a.id));

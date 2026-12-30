@@ -26,7 +26,7 @@ export function upgrade(s: GameState): GameState {
   s.buzz ??= {};
   s.order ??= s.players.map((_, i) => i);
   s.feted ??= [];
-  for (const p of s.players) { p.cap ??= -1; p.swap ??= false; p.rerollAt ??= 0; p.stamps ??= 0; }
+  for (const p of s.players) { p.cap ??= -1; p.swap ??= false; p.rerollAt ??= 0; p.stamps ??= 0; p.twiceAt ??= 0; }
   return s;
 }
 

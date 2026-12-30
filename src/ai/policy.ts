@@ -21,7 +21,7 @@ const LIKE: Partial<Record<AugId, number>> = {
   autobuild: 6, attraction: 3, investor: 3, reroll: 3, runway: 1, negotiator: 2, nudge: 4, hunter: 3,
   earlymono: 6, landmark: 5, revive: 6, freeland: 3, teleport: 5, fourth: 4, nonstop: 3, proxy: 5, editor: 0, jury: 0, coown: 2,
   capital: 5, globe: 4, agency: 4, copycat: 4, vip: 1, underdog: 4, plusone: 2, buzz: 3, tollgate: 0, swap: 3,
-  villa: 2, transit: 1, island: 1, subscriber: 2, saboteur: 1,
+  timelord: 9, villa: 2, transit: 1, island: 1, subscriber: 2, saboteur: 1,
 };
 
 /** 이 칸에 도착했을 때의 대략적인 이득(만) */

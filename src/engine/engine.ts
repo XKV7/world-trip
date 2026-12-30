@@ -34,7 +34,7 @@ export function newGame(o: NewGame): GameState {
     players: Array.from({ length: n }, (): Player => ({
       cash: BAL.startCash[n], pos: 0, alive: true, laps: 0, jailed: false, jailTries: 0,
       space: false, seized: false, extra: false, augs: [], banned: [], cards: [], held: [], passes: 0,
-      teleportAt: 0, proxyAt: 0, nudgeAt: 0, rerollAt: 0, fourthAt: 0, co: -1, cap: -1, stamps: 0, swap: false, out: 0,
+      teleportAt: 0, twiceAt: 0, proxyAt: 0, nudgeAt: 0, rerollAt: 0, fourthAt: 0, co: -1, cap: -1, stamps: 0, swap: false, out: 0,
     })),
     owner: new Array<number>(SIZE).fill(-1), lvl: new Array<number>(SIZE).fill(0), dark: {}, dev: {}, buzz: {},
     fund: 0, bank: 0, deck: KEYS.map((k) => k.id), used: [], festival: -1, strike: -1, snowRound: -1,
@@ -376,6 +376,10 @@ function rollChoices(s: GameState, seat: number, why: AugWhy, not: readonly AugI
   const vip = flag(p, 'vip');
   const out: AugId[] = [];
   for (let i = 0; i < n; i++) {
+    if (int(s, BAL.legendOdds) === 0) {
+      const pool = AUGS_BY_TIER[3].filter((a) => !p.augs.includes(a) && !p.banned.includes(a) && !out.includes(a) && !not.includes(a));
+      if (pool.length) { out.push(pick(s, pool)); continue; }
+    }
     const r = int(s, 100);
     const tier = r < row[0] ? (vip ? 1 : 0) : r < row[0] + row[1] ? 1 : 2;
     for (const t of [tier, (tier + 1) % 3, (tier + 2) % 3]) {
@@ -498,6 +502,11 @@ function step(c: Ctx, t: Task): boolean {
     case 'endTurn': {
       s.stack.pop();
       p.seized = false;
+      if (p.alive && !p.extra && flag(p, 'twice') && p.twiceAt < s.round) {
+        p.twiceAt = s.round;
+        p.extra = true;
+        emit(c, { e: 'extra', seat: s.cur, why: 'twice' });
+      }
       if (p.alive && p.extra) {
         s.stack.push({ k: 'turn', seat: s.cur, extra: true });
         return false;

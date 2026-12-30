@@ -1,3 +1,4 @@
+import { TIER_NAMES } from '../data/augments';
 import { BAL } from '../data/balance';
 import type { Stage } from '../view/stage';
 import { btn, h } from './dom';
@@ -46,7 +47,8 @@ export function menuPanel(stage: Stage, changed: () => void, leave: (() => void)
         h('li', {}, `호텔을 지으면 ${BAL.openCash}만, 같은 눈으로 무인도를 나가면 ${BAL.treasure}만. ${BAL.comfortFrom}만 이상 통행료를 내면 ${BAL.comfortRate * 100}%를 돌려받는다.`),
         h('li', {}, '차례는 판마다 무작위로 정한다. 위쪽 이름표가 차례 순서다.'),
         h('li', {}, '주사위 3개가 모두 같으면 한 턴 더. 무인도에서는 2개만 같아도 나온다.'),
-        h('li', {}, `${BAL.inflationFrom}라운드부터 물가가 올라 통행료가 비싸진다. ${BAL.newsEvery}라운드마다 세계 뉴스가 나온다.`))),
+        h('li', {}, `${BAL.inflationFrom}라운드부터 물가가 올라 통행료가 비싸진다. ${BAL.newsEvery}라운드마다 세계 뉴스가 나온다.`),
+        h('li', {}, `증강 후보는 한 장마다 ${100 / BAL.legendOdds}% 확률로 ${TIER_NAMES[3]} 등급이 나온다.`))),
     leave ? btn('게임 나가기', () => { close(); leave(); }, 'wide danger') : null,
   ));
   wrap.addEventListener('click', (e) => { if (e.target === wrap) close(); });

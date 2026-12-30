@@ -27,6 +27,8 @@ export interface Player {
   /** 프리패스로 받은 통행료 면제권 */
   passes: number;
   teleportAt: number;
+  /** 시간 여행자의 추가 턴을 마지막으로 쓴 라운드 */
+  twiceAt: number;
   proxyAt: number;
   nudgeAt: number;
   rerollAt: number;
@@ -188,7 +190,7 @@ type EvBody =
   | { e: 'jail'; seat: number }
   | { e: 'free'; seat: number; how: 'match' | 'tries' | 'card' | 'aug' }
   | { e: 'space'; seat: number }
-  | { e: 'extra'; seat: number; why: 'match' | 'nonstop' }
+  | { e: 'extra'; seat: number; why: 'match' | 'nonstop' | 'twice' }
   | { e: 'augGet'; seat: number; id: AugId }
   | { e: 'augUse'; seat: number; id: AugId; tile: number }
   | { e: 'co'; seat: number; tile: number; end: boolean }

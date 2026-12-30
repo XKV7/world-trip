@@ -362,6 +362,37 @@ vit('증강: 시작 때 1개, 최대 8개, 중복 없음, 가득 차면 30만', 
   expect(play(full).land(15).p[0].cash).toBe(1030);
 });
 
+describe('증강 전설', () => {
+  it('timelord', () => {
+    const s = withAug('timelord');
+    expect(play(s).land(1).got('salary')).toBe(BAL.salary * AUG.timeSalary);
+    aug(s, 0, 'salary');
+    expect(play(s).land(1).got('salary')).toBe((BAL.salary + AUG.salaryPlus) * AUG.timeSalary);
+    s.players[0].augs = ['timelord'];
+    own(s, 0, 'LA'); own(s, 0, '파리');
+    const g = play(s).land(T('LA')); // 내 땅
+    while (g.k !== 'askTurn') g.do({ t: 'pass' });
+    expect([g.s.cur, g.s.round, g.p[0].twiceAt]).toEqual([0, 1, 1]); // 한 번 더
+    expect(g.has('extra').map((e) => e.why)).toEqual(['twice']);
+    g.land(T('파리'));
+    while (g.k !== 'askTurn') g.do({ t: 'pass' });
+    expect(g.s.cur).toBe(1); // 라운드마다 한 번뿐
+    g.land(T('파리')).do({ t: 'pass' });
+    expect([g.s.cur, g.s.round, g.p[0].twiceAt]).toEqual([0, 2, 1]); // 다음 라운드에 다시 쓸 수 있다
+  });
+});
+
+vit('전설은 후보 한 장마다 0.1%로 나온다', () => {
+  let n = 0;
+  let all = 0;
+  for (let i = 0; i < 30000; i++) {
+    const g = newGame({ players: 2, mode: 'r30', seed: i * 7919 });
+    for (const a of (g.stack.at(-1) as Extract<Task, { k: 'askAug' }>).choices) { all++; if (AUG_BY_ID[a].tier === 3) n++; }
+  }
+  expect(n / all).toBeGreaterThan(0.0007);
+  expect(n / all).toBeLessThan(0.0013);
+});
+
 vit('시작 증강 등급은 프리즘이 없고 다시 뽑기는 한 번', () => {
   let gold = 0;
   let all = 0;
@@ -369,7 +400,7 @@ vit('시작 증강 등급은 프리즘이 없고 다시 뽑기는 한 번', () =
     const g = play(newGame({ players: 2, mode: 'r30', seed: i }));
     const c = (g.s.stack.at(-1) as Extract<Task, { k: 'askAug' }>).choices;
     expect(new Set(c).size).toBe(3);
-    for (const a of c) { all++; gold += AUG_BY_ID[a].tier; expect(AUG_BY_ID[a].tier).toBeLessThan(2); }
+    for (const a of c) { all++; gold += AUG_BY_ID[a].tier; expect(AUG_BY_ID[a].tier).not.toBe(2); }
     g.do({ t: 'augReroll' });
     expect(g.legal().some((a) => a.t === 'augReroll')).toBe(false);
   }
@@ -535,7 +566,7 @@ vit('수도와 맞교환은 도시가 생기면 내 턴 시작에 고른다', ()
 vit('증강이 45종이던 때 저장된 판도 이어진다', () => {
   const s = JSON.parse(JSON.stringify(mk())) as GameState;
   for (const k of ['buzz', 'order', 'feted'] as const) delete (s as Partial<GameState>)[k];
-  for (const p of s.players as Partial<GameState['players'][number]>[]) { delete p.cap; delete p.swap; delete p.stamps; delete p.rerollAt; }
+  for (const p of s.players as Partial<GameState['players'][number]>[]) { delete p.cap; delete p.swap; delete p.stamps; delete p.rerollAt; delete p.twiceAt; }
   own(s, 1, '서울', 1);
   const g = play(upgrade(s)).land(T('서울'));
   expect([g.got('toll'), g.got('stamp'), g.s.order.join()]).toEqual([80, BAL.stampCash, '0,1']);

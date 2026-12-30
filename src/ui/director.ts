@@ -15,6 +15,8 @@ import { type Hud } from './hud';
 import { sound } from './sound';
 import { josa, LEVELS, logLine, NOTICE, QUIET } from './text';
 
+const EXTRA = { match: '같은 눈 3개', nonstop: AUG_BY_ID.nonstop.name, twice: AUG_BY_ID.timelord.name } as const;
+
 export class Director {
   private sum: HTMLElement | null = null;
   private lastDice: number[] = [];
@@ -260,13 +262,15 @@ export class Director {
         await this.show('우주여행 예약', '다음 턴에 원하는 칸으로', 800, false, ev.seat);
         break;
       case 'extra':
-        await this.show('한 턴 더', ev.why === 'nonstop' ? '논스톱 비행' : '같은 눈 3개', 600, false, ev.seat);
+        await this.show('한 턴 더', EXTRA[ev.why], 600, false, ev.seat);
         break;
       case 'augGet': {
         const a = AUG_BY_ID[ev.id];
-        sound.play('aug');
+        const legend = a.tier === 3;
+        sound.play(legend ? 'big' : 'aug');
         stage.tokens[ev.seat].play('joy');
-        await this.card(`aug t${a.tier}`, `${this.name(ev.seat)} · ${TIER_NAMES[a.tier]}`, a.name, a.text, this.mine(ev.seat) ? 700 : 1100);
+        if (legend) { fx.confetti(0, 0, 60); rig.shake(0.5); }
+        await this.card(`aug t${a.tier}`, `${this.name(ev.seat)} · ${TIER_NAMES[a.tier]}`, a.name, a.text, legend ? 2400 : this.mine(ev.seat) ? 700 : 1100);
         break;
       }
       case 'augUse':

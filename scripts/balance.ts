@@ -67,6 +67,6 @@ if (process.send) {
   }
   for (const a of AUGMENTS.map((x) => ({ x, r: aug[x.id] ?? [0, 0] })).sort((p, q) => q.r[1] / q.r[0] - p.r[1] / p.r[0])) {
     const v = a.r[1] / a.r[0] * 100;
-    console.log(`${v.toFixed(1).padStart(5)}%  ${TIER_NAMES[a.x.tier]} ${a.x.name} (표본 ${a.r[0]})${v < 23 || v > 50 ? '  ← 범위 밖' : ''}`);
+    console.log(`${v.toFixed(1).padStart(5)}%  ${TIER_NAMES[a.x.tier]} ${a.x.name} (표본 ${a.r[0]})${a.x.tier < 3 && (v < 23 || v > 50) ? '  ← 범위 밖' : ''}`);
   }
 }

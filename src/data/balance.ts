@@ -65,6 +65,8 @@ export const BAL = {
     [30, 50, 20],
     [20, 45, 35],
   ],
+  /** 증강 후보 한 장이 전설일 확률 = 1 / legendOdds (0.1%) */
+  legendOdds: 1000,
 } as const;
 
 /** 증강 효과 숫자 */
@@ -125,6 +127,7 @@ export const AUG = {
   globeRegions: 7,
   globeMult: 1.5,
   agencyCash: 6,
+  timeSalary: 2,
 } as const;
 
 /** 이름표(r30, r15, last)는 온라인 보안 규칙에 적혀 있어 바꾸지 않는다. 라운드 수와 이름만 바꾼다. */

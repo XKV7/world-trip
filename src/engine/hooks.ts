@@ -37,6 +37,7 @@ const NUM: { [H in NumHook]: readonly (readonly [AugId, (v: number, ctx: NumHook
   salary: [
     ['salary', (v) => v + AUG.salaryPlus],
     ['punctual', (v, exact) => (exact ? v * AUG.exactMult : v)],
+    ['timelord', (v) => v * AUG.timeSalary],
   ],
   landCost: [
     ['regular', (v) => v * AUG.landOff],
@@ -100,6 +101,7 @@ const FLAGS = {
   capital: 'capital',
   copycat: 'copycat',
   vip: 'vip',
+  twice: 'timelord',
 } as const satisfies Record<string, AugId>;
 export type Flag = keyof typeof FLAGS;
 export const flag = (p: Player, f: Flag): boolean => p.augs.includes(FLAGS[f]);

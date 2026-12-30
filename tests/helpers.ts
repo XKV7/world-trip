@@ -13,8 +13,10 @@ export function mk(players = 2, cash = 1000): GameState {
   const s = newGame({ players, mode: 'r30', seed: 1 });
   s.stack = [{ k: 'endTurn' }, { k: 'askTurn' }];
   s.round = 1;
+  s.order = s.players.map((_, i) => i);
   s.cur = 0;
-  s.players.forEach((p) => { p.cash = cash; });
+  // 여권 도장은 따로 확인하므로 미리 다 찍어 둔다
+  s.players.forEach((p) => { p.cash = cash; p.stamps = 2 ** 18 - 1; });
   s.bank = -cash * players;
   return s;
 }

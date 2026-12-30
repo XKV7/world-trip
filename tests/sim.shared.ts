@@ -1,14 +1,24 @@
 import { expect, it } from 'vitest';
 import { decide } from '../src/ai/policy';
 import { seeded } from '../src/ai/rand';
+import { MODES } from '../src/data/balance';
 import { SIZE } from '../src/data/board';
-import { actor, applyFast, legalActions, newGame, sameAction } from '../src/engine/engine';
+import { KEYS } from '../src/data/keys';
+import { actor, applyFast, legalActions, newGame, pending, sameAction } from '../src/engine/engine';
 import type { GameState } from '../src/engine/types';
 
+let over = 0;
 function check(s: GameState, players: number): string | null {
   let sum = s.fund + s.bank;
   for (const p of s.players) {
     sum += p.cash;
+    // 손에 든 방해 카드는 한도까지. 넘치면 반드시 버리기 창이 떠 있어야 한다
+    const limit = p.augs.includes('smuggler') ? 5 : 3;
+    if (p.cards.length > limit) {
+      const t = pending(s);
+      if (t?.k !== 'askDiscard' && !s.stack.some((x) => x.k === 'askDiscard' && s.players[x.seat] === p)) return `방해 카드 ${p.cards.length}장`;
+      over++;
+    }
     if (p.cash < 0 || !Number.isInteger(p.cash)) return '현금 이상 ' + p.cash;
   }
   if (sum !== 0) return '장부가 맞지 않음 ' + sum;
@@ -20,14 +30,14 @@ function check(s: GameState, players: number): string | null {
   }
   const held = s.players.reduce((a, p) => a + p.held.length, 0);
   const inHand = s.stack.reduce((a, x) => a + (x.k === 'askKey' ? x.cards.length : 0), 0);
-  if (s.deck.length + s.used.length + held + inHand !== 30) return '열쇠 카드 장수';
+  if (s.deck.length + s.used.length + held + inHand !== KEYS.length) return '열쇠 카드 장수';
   if (!s.over && !legalActions(s).length) return '합법 행동 없음';
   if (!s.over && !(actor(s) >= 0 && actor(s) < players)) return '행동할 자리 없음';
   return null;
 }
 
 export function simSuite(players: number): void {
-  it(`보통 AI ${players}인 1,000판: 행동마다 불변식 확인, 60라운드 안에 종료`, () => {
+  it(`보통 AI ${players}인 1,000판: 행동마다 불변식 확인, 100라운드 안에 종료`, () => {
     let longest = 0;
     let acts = 0;
     for (let g = 0; g < 1000; g++) {
@@ -43,6 +53,7 @@ export function simSuite(players: number): void {
       }
       longest = Math.max(longest, s.round);
     }
-    expect(longest).toBeLessThanOrEqual(60);
+    expect(over).toBeGreaterThan(0); // 실제로 넘친 적이 있어야 확인한 것이다
+    expect(longest).toBeLessThanOrEqual(MODES.last.rounds);
   }, 120_000);
 }

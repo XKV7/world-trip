@@ -1,4 +1,5 @@
 import { AUG_BY_ID } from '../data/augments';
+import { BAL } from '../data/balance';
 import { BOARD, REGIONS } from '../data/board';
 import { DISRUPTS, NEWS } from '../data/disrupts';
 import { KEY_BY_ID } from '../data/keys';
@@ -26,7 +27,8 @@ const WHY: Partial<Record<MoneyWhy, string>> = {
   keyTax: '건물 비용', keyGift: '축하금', aid: '국제 원조', augFull: '증강이 가득 차서', emergency: '비상금', insurance: '여행자 보험', attraction: '관광 명소',
   interest: '이자', hunter: '더블 헌터', longhaul: '장거리 노선', shorthaul: '단거리 노선', revenge: '앙갚음', premium: '권리금',
   revive: '두 번째 인생', proxy: '대납', coown: '공동 명의', meal: '기내식',
-  island: '무인도 별장', subscriber: '뉴스 구독', saboteur: '방해 보조금', tollgate: '톨게이트', agency: '여행사', copycat: '복제',
+  stamp: '여권 도장', stampSet: `도장 ${BAL.stampSet}개`, open: '호텔 개장', treasure: '무인도 보물', comfort: '통행료 위로금', holiday: '황금연휴',
+  visit: '관광 수입', match: '같은 눈 용돈', mono: '독점 축하금', island: '무인도 별장', subscriber: '뉴스 구독', saboteur: '방해 보조금', tollgate: '톨게이트', agency: '여행사', copycat: '복제',
 };
 export const NOTICE: Readonly<Record<NoticeCode, string>> = {
   noCash: '살 돈이 모자라 지나친다',
@@ -34,6 +36,7 @@ export const NOTICE: Readonly<Record<NoticeCode, string>> = {
   noTakeover: '호텔 이상은 인수할 수 없다',
   fortress: '철옹성이라 인수할 수 없다',
   noCityToSell: '팔 도시가 없어 그냥 지나간다',
+  noCity: '내 도시가 없어 팔 엽서도 없다',
   noBuilding: '건물이 없어 낼 돈도 없다',
   fundEmpty: '복지기금이 비어 있다',
   taxFree: '절세의 신 덕분에 내지 않는다',
@@ -58,6 +61,7 @@ export const QUIET: ReadonlySet<NoticeCode> = new Set(['takeoverCash', 'transpor
 export function logLine(ev: Ev, name: (seat: number) => string): string | null {
   const N = 'seat' in ev && ev.seat >= 0 ? name(ev.seat) : '';
   switch (ev.e) {
+    case 'round': return ev.round === 1 ? `차례: ${ev.view.order.map(name).join(' → ')}` : null;
     case 'news': return `세계 뉴스: ${ev.region >= 0 ? REGIONS[ev.region] + ' ' : ''}${NEWS[ev.id].name}`;
     case 'diceDone': return `${N} 주사위 ${ev.dice.join('+')}${ev.sum !== ev.dice.reduce((a, b) => a + b, 0) ? ' 보정' : ''} = ${ev.moves ? ev.steps : ev.sum}`;
     case 'pass': return ev.exact ? `${josa(N, '이/가')} 출발에 정확히 도착` : `${josa(N, '이/가')} 출발을 지났다`;

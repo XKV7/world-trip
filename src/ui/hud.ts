@@ -3,7 +3,7 @@ import { AUG, BAL } from '../data/balance';
 import { BOARD, REGIONS } from '../data/board';
 import { DISRUPTS } from '../data/disrupts';
 import {
-  assets, handLimit, hasMonopoly, inflation, isDark, maxRounds, owned, passCount, tollOf, valueAt,
+  assets, handLimit, hasMonopoly, inflation, isDark, maxRounds, owned, passCount, stampCount, tollOf, valueAt, visitCash,
 } from '../engine/calc';
 import { regionsHeld } from '../engine/hooks';
 import type { GameState } from '../engine/types';
@@ -88,6 +88,9 @@ export class Hud {
       h('span', { class: 'stat' }, h('small', {}, '기금'), h('b', {}, String(s.fund))),
       ...(news ? [h('span', { class: 'newschip' }, news)] : []),
     );
+    // 이름표는 차례 순서로 놓는다
+    const roots = s.order.flatMap((i) => this.tags[i]?.root ?? []);
+    if (roots.some((r, k) => this.players.children[k] !== r)) this.players.append(...roots);
     s.players.forEach((p, i) => {
       const t = this.tags[i];
       if (!t) return;
@@ -105,9 +108,10 @@ export class Hud {
       t.root.classList.toggle('dead', !p.alive);
       const state = p.jailed ? '갇힘' : p.space ? '우주여행' : p.seized ? '주사위 1개' : '';
       t.chips.replaceChildren(
-        h('i', { class: 'chip a', title: '증강' }, `증강 ${p.augs.length}`),
-        h('i', { class: 'chip d', title: '방해 카드' }, `방해 ${p.cards.length}`),
+        // 자리가 좁으면 뒤쪽이 잘리므로 급한 것부터 둔다
         ...(state ? [h('i', { class: 'chip s' }, state)] : []),
+        h('i', { class: 'chip d', title: '방해 카드와 보관 한도' }, `방해 ${p.cards.length}/${handLimit(p)}`),
+        h('i', { class: 'chip a', title: '증강' }, `증강 ${p.augs.length}`),
       );
     });
   }
@@ -178,7 +182,7 @@ export class Hud {
         h('table', { class: 'tolls' }, h('tbody', {}, LEVELS.slice(0, top + 1).map((n, l) =>
           h('tr', { class: o >= 0 && s.lvl[tile] === l ? 'on' : '' }, h('th', {}, n), h('td', {}, l ? `건설 ${won(Math.floor(t.price * BAL.build[l] + 0.5))}` : `땅값 ${won(t.price)}`), h('td', {}, h('b', {}, won(tollOf(s, tile, as, l))))))),
         ),
-        h('p', { class: 'fine' }, o >= 0 ? '지금 물가, 증강, 독점을 반영한 통행료' : `${name(as)} 기준 예상 통행료`),
+        h('p', { class: 'fine' }, o >= 0 ? `지금 물가, 증강, 독점을 반영한 통행료. 주인이 오면 ${won(visitCash(s, tile))}을 번다` : `${name(as)} 기준 예상 통행료`),
       ], close);
       return;
     }
@@ -186,15 +190,15 @@ export class Hud {
       const n = o >= 0 ? owned(s, o).filter((x) => BOARD[x].kind === 'transport').length : 0;
       this.openSheet(head, [ownerLine, ...notes,
         h('table', { class: 'tolls' }, h('tbody', {}, [1, 2, 3, 4].map((k) => h('tr', { class: n === k ? 'on' : '' }, h('th', {}, `${k}개 소유`), h('td', {}, h('b', {}, won(BAL.transportToll[k]))))))),
-        h('p', { class: 'fine' }, o >= 0 ? `지금 통행료 ${won(tollOf(s, tile))} (물가 반영)` : `가격 ${won(t.price)}. 건물을 지을 수 없고 인수되지 않는다.`)], close);
+        h('p', { class: 'fine' }, o >= 0 ? `지금 통행료 ${won(tollOf(s, tile))} (물가 반영). 주인이 오면 ${won(visitCash(s, tile))}을 번다` : `가격 ${won(t.price)}. 건물을 지을 수 없고 인수되지 않는다.`)], close);
       return;
     }
     const about: Record<string, string> = {
       start: `지나거나 도착하면 월급 ${won(BAL.salary)}과 증강 1개`,
       key: '카드를 한 장 뽑는다', trap: '방해 카드 1장을 얻는다', lab: '증강 1개를 고른다',
       tax: `현금의 ${BAL.taxRate * 100}%를 낸다 (최대 ${won(BAL.taxMax)})`,
-      jail: '갇힌다. 같은 눈 2개 이상이 나오거나 세 번 굴리면 나간다',
-      fund: `쌓인 기금 전부를 받는다 (지금 ${won(s.fund)})`, fee: `복지기금에 ${won(BAL.fundFee)}을 낸다`,
+      jail: '갇힌다. 같은 눈 2개 이상이 나오거나 세 번 굴리면 나간다. 같은 눈으로 나가면 보물 ' + won(BAL.treasure),
+      fund: `쌓인 기금 전부를 받는다 (지금 ${won(s.fund)}). 라운드마다 ${won(BAL.fundDrip)}씩 쌓인다`, fee: `복지기금에 ${won(BAL.fundFee)}을 낸다`,
       space: '다음 턴에 굴리는 대신 원하는 칸으로 간다',
     };
     this.openSheet(head, [h('p', {}, about[t.kind]), ...notes], close);
@@ -208,7 +212,7 @@ export class Hud {
     for (const c of p.cards) cards.set(DISRUPTS[c].name, (cards.get(DISRUPTS[c].name) ?? 0) + 1);
     const esc = p.held.filter((x) => x.startsWith('escape')).length;
     this.openSheet(h('span', { class: 'tilehead' }, seatMark(seat), this.seats()[seat].name), [
-      h('p', { class: 'sub' }, p.alive ? `현금 ${won(p.cash)} · 총자산 ${won(assets(s, seat))} · ${p.laps}바퀴` : '파산했다'),
+      h('p', { class: 'sub' }, p.alive ? `현금 ${won(p.cash)} · 총자산 ${won(assets(s, seat))} · ${p.laps}바퀴 · 여권 도장 ${stampCount(p)}/${REGIONS.length}` : '파산했다'),
       h('h3', {}, `증강 ${p.augs.length}/${BAL.maxAugs}`),
       p.augs.length ? h('ul', { class: 'auglist' }, p.augs.map((a: AugId) => augRow(s, seat, a))) : h('p', { class: 'fine' }, '아직 없다'),
       h('h3', {}, `방해 카드 ${p.cards.length}/${handLimit(p)}`),

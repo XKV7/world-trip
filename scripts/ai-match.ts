@@ -13,10 +13,10 @@ import { actor, applyFast, newGame } from '../src/engine/engine';
 interface Out { win: number; seat: number; n: number; ms: number; max: number; rounds: number }
 
 function game(g: number, ms: number): Out {
-  const seat = g % 2;
   const s = newGame({ players: 2, mode: 'r30', seed: g * 104729 + 17 });
+  const seat = s.order[g % 2];
   const rnd = seeded(g * 31 + 5);
-  const o: Out = { win: 0, seat, n: 0, ms: 0, max: 0, rounds: 0 };
+  const o: Out = { win: 0, seat: g % 2, n: 0, ms: 0, max: 0, rounds: 0 };
   while (!s.over) {
     if (actor(s) !== seat) { applyFast(s, decide(s, rnd)); continue; }
     const t = performance.now();

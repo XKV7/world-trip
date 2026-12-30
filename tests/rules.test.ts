@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { AUG, BAL } from '../src/data/balance';
-import { FUND, JAIL, SPACE } from '../src/data/board';
+import { FUND, JAIL, REGION_TILES, SPACE } from '../src/data/board';
 import { DISRUPT_IDS } from '../src/data/disrupts';
 import { KEYS } from '../src/data/keys';
-import { assets, down, inflation, isDark, rank, tollOf } from '../src/engine/calc';
+import { assets, down, inflation, isDark, rank, stampCount, tollOf } from '../src/engine/calc';
 import { apply, legalActions, matchOf, newGame } from '../src/engine/engine';
 import { round } from '../src/engine/hooks';
 import type { GameState } from '../src/engine/types';
@@ -27,17 +27,17 @@ describe('경제', () => {
   it('통행료 단계와 독점, 교통', () => {
     const s = mk();
     const seoul = own(s, 0, '서울');
-    expect([0, 1, 2, 3, 4].map((l) => tollOf(s, seoul, 0, l))).toEqual([28, 112, 272, 480, 720]);
+    expect([0, 1, 2, 3, 4].map((l) => tollOf(s, seoul, 0, l))).toEqual([24, 80, 160, 256, 400]);
     own(s, 0, '도쿄'); own(s, 0, '상하이');
-    expect(tollOf(s, seoul)).toBe(56);
+    expect(tollOf(s, seoul)).toBe(48);
     const tr = ['고속열차', '크루즈', '여객기', '우주왕복선'].map((n) => { own(s, 1, n); return tollOf(s, T(n)); });
     expect(tr).toEqual([6, 14, 28, 50]);
   });
-  it('물가: 10라운드부터 5라운드마다 35%p, 30 뒤로 매 라운드 1.15배', () => {
-    expect([1, 9, 10, 14, 15, 29].map(inflation)).toEqual([1, 1, 1.35, 1.35, 1.7, 2.4]);
-    expect(inflation(30)).toBeCloseTo(2.75);
-    expect(inflation(31)).toBeCloseTo(2.75 * 1.15);
-    expect(inflation(35)).toBeCloseTo(3.1 * 1.15 ** 5);
+  it('물가: 20라운드부터 10라운드마다 25%p, 60 뒤로 매 라운드 1.15배', () => {
+    expect([1, 19, 20, 29, 30, 59].map(inflation)).toEqual([1, 1, 1.25, 1.25, 1.5, 2]);
+    expect(inflation(60)).toBeCloseTo(2.25);
+    expect(inflation(61)).toBeCloseTo(2.25 * 1.15);
+    expect(inflation(70)).toBeCloseTo(2.5 * 1.15 ** 10);
   });
   it('반올림 규칙', () => {
     expect([round(2.5), round(2.49), round(-0.5)]).toEqual([3, 2, 0]);
@@ -46,21 +46,21 @@ describe('경제', () => {
   it('계산 순서: 기본값 반올림 → 독점 → 증강 → 축제 → 물가 → 반올림', () => {
     const s = mk(); aug(s, 0, 'landlord');
     ['하노이', '프놈펜', '마닐라'].forEach((n) => own(s, 0, n));
-    s.festival = 0; s.round = 10;
-    // 6×0.35=2.1→2, ×2, ×1.35, ×2, ×1.35 = 14.58 → 15
-    expect(tollOf(s, T('하노이'))).toBe(15);
+    s.festival = 0; s.round = 20;
+    // 6×0.3=1.8→2, ×2, ×1.35, ×2, ×1.25 = 13.5 → 14
+    expect(tollOf(s, T('하노이'))).toBe(14);
   });
   it('빈 도시를 사면서 바로 호텔까지, 살 돈만큼만', () => {
     const g = play(mk()).land(T('서울'));
     expect(g.legal().map((a) => (a.t === 'buy' ? a.lvl : a.t))).toEqual(['pass', 0, 1, 2, 3]);
     g.do({ t: 'buy', lvl: 3 });
-    expect(g.p[0].cash).toBe(1000 - 80 - 40 - 64 - 96);
+    expect(g.p[0].cash).toBe(1000 - 80 - 40 - 64 - 96 + BAL.openCash);
     const poor = mk(); poor.players[0].cash = 125;
     expect(play(poor).land(T('서울')).legal()).toHaveLength(3);
   });
   it('내 도시에 다시 오면 또 지을 수 있다', () => {
     const s = mk(); own(s, 0, '서울', 1);
-    expect(play(s).land(T('서울')).do({ t: 'build', lvl: 3 }).p[0].cash).toBe(1000 - 64 - 96);
+    expect(play(s).land(T('서울')).do({ t: 'build', lvl: 3 }).p[0].cash).toBe(1000 + 16 - 64 - 96 + BAL.openCash); // 관광 수입 80의 20%
   });
   it('현금이 모자라면 이유를 알리고 넘어간다', () => {
     const g = play(mk(2, 50)).land(T('서울'));
@@ -70,7 +70,7 @@ describe('경제', () => {
   it('인수: 가치의 2배, 호텔 이상과 교통은 불가', () => {
     const s = mk(); own(s, 1, '서울', 2);
     const g = play(s).land(T('서울')).do({ t: 'takeover' });
-    expect(g.p[0].cash).toBe(1000 - 272 - (80 + 40 + 64) * 2);
+    expect(g.p[0].cash).toBe(1000 - 160 + 16 - (80 + 40 + 64) * 2); // 위로금 10%
     expect(g.s.owner[T('서울')]).toBe(0);
     expect(g.s.lvl[T('서울')]).toBe(2);
     const h = mk(); own(h, 1, '서울', 3);
@@ -85,7 +85,7 @@ describe('열쇠', () => {
   key(['goStart'], '출발로 이동', () => {
     const g = at('goStart');
     expect(g.p[0].pos).toBe(0);
-    expect(g.got('salary')).toBe(25);
+    expect(g.got('salary')).toBe(BAL.salary);
   });
   key(['goJail'], '무인도로 이동: 월급 없음', () => {
     const g = at('goJail');
@@ -105,7 +105,7 @@ describe('열쇠', () => {
       expect(g.got('salary')).toBe(0);
     }
     const late = mk(); late.deck = ['goCruise'];
-    expect(play(late).land(39).got('salary')).toBe(25);
+    expect(play(late).land(39).got('salary')).toBe(BAL.salary);
   });
   key(['back2', 'back3'], '뒤로 이동', () => {
     expect(at('back2').p[0].pos).toBe(8);
@@ -120,10 +120,20 @@ describe('열쇠', () => {
   key(['tour'], '세계일주: 월급, 증강, 복지기금, 칸 효과 없음', () => {
     const s = mk(); s.fund = 50; s.bank -= 50;
     const g = at('tour', s);
-    expect(g.p[0]).toMatchObject({ pos: 10, laps: 1, cash: 1075 });
+    expect(g.p[0]).toMatchObject({ pos: 10, laps: 1, cash: 1050 + BAL.salary });
     expect(g.s.fund).toBe(0);
     expect(g.k).toBe('askAug');
     expect(g.has('key')).toHaveLength(1);
+  });
+  key(['busking', 'photo', 'wallet'], '은행에서 받기 (추가분)', () => {
+    expect(['busking', 'photo', 'wallet'].map((c) => at(c).p[0].cash)).toEqual([1015, 1025, 1020]);
+  });
+  key(['postcard'], '내 도시마다 4만, 최대 40만', () => {
+    const s = mk(); own(s, 0, '서울', 2); own(s, 0, '파리'); own(s, 0, '크루즈');
+    expect(at('postcard', s).got('keyGain')).toBe(8);
+    for (let r = 0; r < 12; r++) own(s, 0, REGION_TILES[r][0]);
+    expect(at('postcard', s).got('keyGain')).toBe(40);
+    expect(at('postcard').has('notice')[0].code).toBe('noCity');
   });
   key(['peace', 'lotto', 'race', 'scholar', 'pension'], '은행에서 받기', () => {
     expect(['peace', 'lotto', 'race', 'scholar', 'pension'].map((c) => at(c).p[0].cash)).toEqual([1030, 1020, 1010, 1010, 1005]);
@@ -171,7 +181,7 @@ describe('열쇠', () => {
     expect(g.p.map((p) => p.cash)).toEqual([1000, 1000]);
     expect(g.p[0].held).toEqual(['pass2']);
   });
-  it('30장 모두 확인했다', () => { expect([...testedKeys].sort()).toEqual(KEYS.map((k) => k.id).sort()); });
+  it('34장 모두 확인했다', () => { expect([...testedKeys].sort()).toEqual(KEYS.map((k) => k.id).sort()); });
   it('덱이 비면 쓴 카드를 다시 섞는다', () => {
     const s = mk(); s.deck = []; s.used = ['peace'];
     expect(play(s).land(10).p[0].cash).toBe(1030);
@@ -267,7 +277,7 @@ describe('세계 뉴스', () => {
   it('축제 2배와 파업 0배', () => {
     const f = news('festival', (s) => { own(s, 0, '서울', 1); });
     expect(f.s.festival).toBe(17);
-    expect(tollOf(f.s, T('서울'))).toBe(224);
+    expect(tollOf(f.s, T('서울'))).toBe(160);
     const k = news('strike', (s) => { own(s, 0, '서울', 1); });
     expect(tollOf(k.s, T('서울'))).toBe(0);
     expect(play(k.s).s.festival).toBe(-1);
@@ -281,6 +291,10 @@ describe('세계 뉴스', () => {
     const g = news('snow').do({ t: 'roll' });
     expect(g.has('dice')[0].dice).toHaveLength(1);
   });
+  it('황금연휴는 모두에게', () => {
+    const g = news('holiday');
+    expect([0, 1].map((i) => g.got('holiday', i))).toEqual([BAL.holiday, BAL.holiday]);
+  });
   it('국제 원조는 총자산 꼴찌에게 50', () => {
     const g = news('aid', (s) => { own(s, 0, '서울'); });
     expect(g.got('aid', 1)).toBe(50);
@@ -290,7 +304,7 @@ describe('세계 뉴스', () => {
 describe('이동과 턴 (B8)', () => {
   it('출발을 지나거나 도착하면 월급. 증강 선택은 이동 뒤, 도착 처리 전', () => {
     const g = play(mk()).land(T('하노이'));
-    expect(g.got('salary')).toBe(25);
+    expect(g.got('salary')).toBe(BAL.salary);
     expect(g.p[0].pos).toBe(1);
     expect(g.k).toBe('askAug');
     expect(g.has('move').map((m) => m.path.at(-1))).toEqual([0, 1]);
@@ -353,14 +367,14 @@ describe('이동과 턴 (B8)', () => {
     g.land(13); // 1번 턴
     expect(g.k).toBe('askSpace');
     g.do({ t: 'go', tile: 5 });
-    expect(g.got('salary', 0)).toBe(25);
+    expect(g.got('salary', 0)).toBe(BAL.salary);
     g.do({ t: 'aug', i: 0 });
     while (g.s.cur === 0) g.do(g.legal()[0]);
     expect(g.s.cur).toBe(1);
   });
   it('갇혀 있어도 통행료는 받는다', () => {
     const s = mk(); s.players[1].jailed = true; own(s, 1, '서울');
-    expect(play(s).land(T('서울')).p[1].cash).toBe(1028);
+    expect(play(s).land(T('서울')).p[1].cash).toBe(1024);
   });
 });
 
@@ -395,9 +409,76 @@ describe('특수 칸', () => {
   });
 });
 
+describe('돈 버는 방법', () => {
+  it('내 땅에 도착하면 통행료의 20%, 정전이나 파업이면 없다', () => {
+    const s = mk(); own(s, 0, '서울', 1); own(s, 0, '크루즈');
+    expect(play(s).land(T('서울')).got('visit', 0)).toBe(16);
+    expect(play(s).land(T('크루즈')).got('visit', 0)).toBe(1);
+    s.strike = 17;
+    expect(play(s).land(T('서울')).got('visit', 0)).toBe(0);
+  });
+  it('같은 눈 2개 5만, 3개 20만', () => {
+    expect([[1, 2, 4], [2, 2, 3], [2, 2, 2]].map((d) => play(mk()).land(13, d).got('match'))).toEqual([0, 5, 20]);
+  });
+  it('독점 축하금은 지역마다 처음 한 번', () => {
+    const s = mk(); own(s, 0, '도쿄'); own(s, 0, '상하이');
+    const g = play(s).land(T('서울')).do({ t: 'buy', lvl: 0 });
+    expect(g.got('mono', 0)).toBe(BAL.monoCash);
+    expect(g.s.feted).toEqual([17]);
+    s.feted = [17];
+    expect(play(s).land(T('서울')).do({ t: 'buy', lvl: 0 }).got('mono')).toBe(0);
+  });
+  it('여권 도장: 처음 온 지역마다 10만, 6개째에 50만 더', () => {
+    const s = mk(); s.players[0].stamps = 0b11111; own(s, 1, '서울');
+    const g = play(s).land(T('서울'));
+    expect([g.got('stamp', 0), g.got('stampSet', 0)]).toEqual([BAL.stampCash, BAL.stampSetCash]);
+    expect(stampCount(g.p[0])).toBe(6);
+    s.players[0].stamps = g.p[0].stamps;
+    expect(play(s).land(T('서울')).got('stamp')).toBe(0);
+  });
+  it('같은 눈으로 무인도를 나가면 보물', () => {
+    const s = mk(); Object.assign(s.players[0], { jailed: true, pos: JAIL });
+    expect(play(s).roll(2, 2, 3).got('treasure', 0)).toBe(BAL.treasure);
+    s.players[0].jailTries = 2;
+    expect(play(s).roll(1, 2, 4).got('treasure')).toBe(0);
+  });
+  it('위로금은 100만 이상 냈을 때 10%, 최대 60만', () => {
+    const s = mk(2, 3000); own(s, 1, '서울', 2); own(s, 1, '하노이', 3);
+    expect(play(s).land(T('서울')).got('comfort', 0)).toBe(16);
+    expect(play(s).land(T('하노이')).got('comfort')).toBe(0);
+    own(s, 1, '서울', 4); s.festival = 17;
+    expect(play(s).land(T('서울')).got('comfort', 0)).toBe(BAL.comfortMax);
+  });
+  it('복지기금은 라운드마다 쌓인다', () => {
+    const s = newGame({ players: 3, mode: 'r30', seed: 2 });
+    expect(play(s).do({ t: 'aug', i: 0 }).do({ t: 'aug', i: 0 }).do({ t: 'aug', i: 0 }).s.fund).toBe(BAL.fundDrip);
+  });
+});
+
+describe('차례', () => {
+  it('판마다 섞이고, 모든 자리가 고르게 먼저 한다', () => {
+    const first = [0, 0, 0, 0];
+    for (let i = 0; i < 2000; i++) {
+      const { order, cur } = newGame({ players: 4, mode: 'r30', seed: i * 7919 });
+      expect(order.slice().sort()).toEqual([0, 1, 2, 3]);
+      expect(cur).toBe(order[0]);
+      first[order[0]]++;
+    }
+    for (const n of first) expect(Math.abs(n - 500)).toBeLessThan(90);
+  });
+  it('정한 차례대로 돌고, 파산한 사람은 건너뛴다', () => {
+    const s = mk(4); s.order = [2, 0, 3, 1]; s.cur = 2; s.players[3].alive = false;
+    const g = play(s);
+    const seen = [];
+    for (let i = 0; i < 4; i++) { seen.push(g.s.cur); g.land(13); }
+    expect(seen).toEqual([2, 0, 1, 2]);
+    expect(g.s.round).toBe(2);
+  });
+});
+
 describe('빚과 파산', () => {
   it('현금이 모자랄 때만 매각을 고르고, 낼 수 있으면 멈춘다', () => {
-    const s = mk(2, 20); own(s, 1, '서울', 1); own(s, 0, '파리', 3); own(s, 0, '하노이');
+    const s = mk(2, 20); own(s, 1, '서울', 1); own(s, 1, '도쿄'); aug(s, 1, 'district'); own(s, 0, '파리', 3); own(s, 0, '하노이');
     const g = play(s);
     expect(g.legal().some((a) => a.t === 'sell')).toBe(false); // 자발적 매각 없음
     g.land(T('서울'));
@@ -406,7 +487,7 @@ describe('빚과 파산', () => {
     g.do({ t: 'sell', tile: T('파리') }).do({ t: 'sell', tile: T('파리') });
     expect(g.k).toBe('debt'); // 20+39+26 = 85 < 112
     g.do({ t: 'sell', tile: T('파리') }).do({ t: 'sell', tile: T('파리') });
-    expect(g.p[0].cash).toBe(20 + 39 + 26 + 16 + 33 - 112);
+    expect(g.p[0].cash).toBe(20 + 39 + 26 + 16 + 33 - 112 + 11); // 위로금 10%
   });
   it('파산: 전 재산은 채권자에게, 땅은 빈 땅, 장치는 사라짐', () => {
     const s = mk(3, 10); own(s, 1, '서울', 3); const m = own(s, 0, '파리', 2);
@@ -430,7 +511,7 @@ describe('빚과 파산', () => {
 
 describe('종료와 순위', () => {
   it('정한 라운드가 끝나면 총자산, 현금 순. 전부 같으면 공동 우승', () => {
-    const s = mk(3); s.round = 30; s.cur = 2;
+    const s = mk(3); s.round = 60; s.cur = 2;
     own(s, 0, '서울', 1); s.players[0].cash = 880; s.bank += 120;
     s.stack = [{ k: 'endTurn' }, { k: 'askBuy', tile: 1 }];
     expect(assets(s, 0)).toBe(1000);
@@ -459,8 +540,8 @@ describe('엔진 계약', () => {
     const g = play(s).land(T('서울'));
     const toll = g.has('money').find((m) => m.why === 'toll')!;
     const back = g.has('money').find((m) => m.why === 'insurance')!;
-    expect(toll.view.players[0].cash).toBe(888);
-    expect(back.view.players[0].cash).toBe(888 + 28);
+    expect(toll.view.players[0].cash).toBe(920);
+    expect(back.view.players[0].cash).toBe(920 + 20); // 보험
   });
   it('순간이동 간격 숫자가 데이터에서 온다', () => { expect(AUG.teleportEvery).toBeGreaterThanOrEqual(4); });
 });

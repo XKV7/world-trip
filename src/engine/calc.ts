@@ -14,6 +14,7 @@ export const clone = (s: GameState): GameState => ({
   dark: { ...s.dark },
   dev: { ...s.dev },
   buzz: { ...s.buzz },
+  feted: s.feted.slice(),
   deck: s.deck.slice(),
   used: s.used.slice(),
   stack: s.stack.map(cloneTask),
@@ -23,7 +24,9 @@ export const clone = (s: GameState): GameState => ({
 /** 증강이 늘기 전에 저장된 판을 이어할 수 있게 빈 항목을 채운다 */
 export function upgrade(s: GameState): GameState {
   s.buzz ??= {};
-  for (const p of s.players) { p.cap ??= -1; p.swap ??= false; p.rerollAt ??= 0; }
+  s.order ??= s.players.map((_, i) => i);
+  s.feted ??= [];
+  for (const p of s.players) { p.cap ??= -1; p.swap ??= false; p.rerollAt ??= 0; p.stamps ??= 0; }
   return s;
 }
 
@@ -57,7 +60,7 @@ export function inflation(r: number): number {
 
 export function isDark(s: GameState, tile: number): boolean {
   const d = s.dark[tile];
-  return d !== undefined && (s.round < d.until || (s.round === d.until && s.cur < d.seat));
+  return d !== undefined && (s.round < d.until || (s.round === d.until && s.order.indexOf(s.cur) < s.order.indexOf(d.seat)));
 }
 
 export function hasMonopoly(s: GameState, region: number, seat: number, assume = -1): boolean {
@@ -86,6 +89,14 @@ export function tollOf(s: GameState, tile: number, owner = s.owner[tile], lvl = 
   return round(v * inflation(s.round));
 }
 
+/** 내 땅에 도착했을 때 받는 관광 수입 */
+export const visitCash = (s: GameState, tile: number): number =>
+  Math.min(BAL.visitMax, round(tollOf(s, tile) * BAL.visitRate));
+export function stampCount(p: Player): number {
+  let n = 0;
+  for (let b = p.stamps; b; b &= b - 1) n++;
+  return n;
+}
 /** 총자산이 살아 있는 사람 중 가장 적은가 (같아도 꼴찌로 친다) */
 export function isLast(s: GameState, seat: number): boolean {
   const mine = assets(s, seat);

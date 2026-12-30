@@ -35,6 +35,8 @@ export interface Player {
   co: number;
   /** 수도. -1 없음, -2 고를 도시를 기다림 */
   cap: number;
+  /** 여권 도장. 지역 번호를 비트로 */
+  stamps: number;
   /** 맞교환을 아직 안 썼다 */
   swap: boolean;
   /** 파산한 순서 (0이면 생존) */
@@ -78,7 +80,7 @@ export type MoneyWhy =
   | 'keyGain' | 'keyGift' | 'keyFine' | 'keyTax' | 'mine' | 'steal' | 'aid' | 'augFull' | 'bankrupt'
   | 'emergency' | 'insurance' | 'attraction' | 'interest' | 'hunter' | 'longhaul' | 'shorthaul'
   | 'revenge' | 'premium' | 'revive' | 'proxy' | 'coown' | 'meal'
-  | 'island' | 'subscriber' | 'saboteur' | 'tollgate' | 'agency' | 'copycat';
+  | 'stamp' | 'stampSet' | 'open' | 'treasure' | 'comfort' | 'holiday' | 'visit' | 'match' | 'mono' | 'island' | 'subscriber' | 'saboteur' | 'tollgate' | 'agency' | 'copycat';
 
 /** 던지기 연출값. 규칙에는 쓰지 않는다. [세기 0~1, 방향 라디안, 변주 번호] */
 export type Throw = [number, number, number];
@@ -124,6 +126,10 @@ export interface GameState {
   round: number;
   /** 지금 턴인 자리 */
   cur: number;
+  /** 차례대로 늘어놓은 자리. 판마다 섞는다 */
+  order: number[];
+  /** 독점 축하금을 이미 준 지역 */
+  feted: number[];
   /** 시작부터 센 턴 수 */
   turns: number;
   players: Player[];
@@ -152,7 +158,7 @@ export interface GameState {
 }
 
 export type NoticeCode =
-  | 'noCash' | 'maxed' | 'noTakeover' | 'fortress' | 'noCityToSell' | 'noBuilding' | 'fundEmpty'
+  | 'noCash' | 'maxed' | 'noTakeover' | 'fortress' | 'noCityToSell' | 'noCity' | 'noBuilding' | 'fundEmpty'
   | 'taxFree' | 'noCash0' | 'newsNoTarget' | 'autobuildNone' | 'coWait' | 'mineImmune' | 'barricadeImmune'
   | 'transit' | 'capital' | 'capWait' | 'swapWait' | 'copyNone' | 'lostExtra' | 'transportNoTakeover' | 'takeoverCash';
 

@@ -61,6 +61,7 @@ export class Director {
       case 'round':
         fx.snow = false;
         board.syncDark(ev.view);
+        if (ev.round === 1) await this.show('이번 판 차례', ev.view.order.map((i) => this.name(i)).join(' → '), 1400);
         break;
       case 'turn': {
         this.clearSum();
@@ -349,7 +350,7 @@ export class Director {
     if (id === 'strike') { for (const t of REGION_TILES[region]) { fx.dust(t, 8); sound.play('crack'); await tl.wait(200); } }
     if (id === 'quake') { sound.play('quake'); rig.shake(2); for (const t of REGION_TILES[region]) fx.dust(t, 14); }
     if (id === 'snow') fx.snow = true;
-    if (id === 'aid') fx.confetti(0, 0, 30);
+    if (id === 'aid' || id === 'holiday') fx.confetti(0, 0, 30);
     await wait;
   }
 }

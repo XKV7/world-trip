@@ -1,3 +1,4 @@
+import { BAL } from '../data/balance';
 import type { Stage } from '../view/stage';
 import { btn, h } from './dom';
 import { guessQuality, saveSettings, settings } from './settings';
@@ -38,9 +39,14 @@ export function menuPanel(stage: Stage, changed: () => void, leave: (() => void)
       h('ul', {},
         h('li', {}, '보드: 마우스 끌기 회전, 오른쪽 끌기 이동, 휠 확대. 손가락 하나 이동, 둘 확대와 회전.'),
         h('li', {}, '칸이나 말, 위쪽 이름표를 누르면 자세한 정보가 나온다.'),
-        h('li', {}, '출발을 지나면 월급과 증강 1개. 같은 지역 3도시면 독점으로 통행료 2배.'),
+        h('li', {}, `출발을 지나면 월급 ${BAL.salary}만과 증강 1개. 같은 지역 3도시면 독점으로 통행료 2배.`),
+        h('li', {}, `내 땅에 도착하면 통행료의 ${BAL.visitRate * 100}%를 번다 (최대 ${BAL.visitMax}만). 지역을 처음 독점하면 ${BAL.monoCash}만.`),
+        h('li', {}, `같은 눈이 2개면 ${BAL.matchCash[2]}만, 3개면 ${BAL.matchCash[3]}만. 복지기금은 라운드마다 ${BAL.fundDrip}만씩 쌓인다.`),
+        h('li', {}, `처음 밟는 지역마다 여권 도장을 찍고 ${BAL.stampCash}만. ${BAL.stampSet}개를 모을 때마다 ${BAL.stampSetCash}만 더.`),
+        h('li', {}, `호텔을 지으면 ${BAL.openCash}만, 같은 눈으로 무인도를 나가면 ${BAL.treasure}만. ${BAL.comfortFrom}만 이상 통행료를 내면 ${BAL.comfortRate * 100}%를 돌려받는다.`),
+        h('li', {}, '차례는 판마다 무작위로 정한다. 위쪽 이름표가 차례 순서다.'),
         h('li', {}, '주사위 3개가 모두 같으면 한 턴 더. 무인도에서는 2개만 같아도 나온다.'),
-        h('li', {}, '10라운드부터 물가가 올라 통행료가 비싸진다. 4라운드마다 세계 뉴스가 나온다.'))),
+        h('li', {}, `${BAL.inflationFrom}라운드부터 물가가 올라 통행료가 비싸진다. ${BAL.newsEvery}라운드마다 세계 뉴스가 나온다.`))),
     leave ? btn('게임 나가기', () => { close(); leave(); }, 'wide danger') : null,
   ));
   wrap.addEventListener('click', (e) => { if (e.target === wrap) close(); });

@@ -11,7 +11,7 @@ import {
   assets, buildCost, canSwap, capTargets, cheapest, clone, coTargets, down, handLimit,
   hasMonopoly, heldEscape, heldPass, inflation, isDark,
   landCost, liquidation, maxLevel, maxRounds, passCount, proxyReady, rank, sellGain, takeoverCost, teleportReady,
-  swapTargets, tollFor, tollOf, valueAt, fourthReady, nudgeReady, rerollReady,
+  swapTargets, tollFor, tollOf, stampCount, valueAt, visitCash, fourthReady, nudgeReady, rerollReady,
 } from './calc';
 import {
   cardsOnGain, cardsOnVictim, cashHook, flag, flagAug, fold, NOT_AT_START, passesOnGain, regionsHeld, round,
@@ -30,11 +30,11 @@ export interface NewGame { players: number; mode: ModeId; seed: number }
 export function newGame(o: NewGame): GameState {
   const n = o.players;
   const s: GameState = {
-    v: 1, mode: o.mode, rng: o.seed | 0, round: 0, cur: 0, turns: 0,
+    v: 1, mode: o.mode, rng: o.seed | 0, round: 0, cur: 0, order: Array.from({ length: n }, (_, i) => i), feted: [], turns: 0,
     players: Array.from({ length: n }, (): Player => ({
       cash: BAL.startCash[n], pos: 0, alive: true, laps: 0, jailed: false, jailTries: 0,
       space: false, seized: false, extra: false, augs: [], banned: [], cards: [], held: [], passes: 0,
-      teleportAt: 0, proxyAt: 0, nudgeAt: 0, rerollAt: 0, fourthAt: 0, co: -1, cap: -1, swap: false, out: 0,
+      teleportAt: 0, proxyAt: 0, nudgeAt: 0, rerollAt: 0, fourthAt: 0, co: -1, cap: -1, stamps: 0, swap: false, out: 0,
     })),
     owner: new Array<number>(SIZE).fill(-1), lvl: new Array<number>(SIZE).fill(0), dark: {}, dev: {}, buzz: {},
     fund: 0, bank: 0, deck: KEYS.map((k) => k.id), used: [], festival: -1, strike: -1, snowRound: -1,
@@ -43,7 +43,9 @@ export function newGame(o: NewGame): GameState {
   };
   for (const p of s.players) s.bank -= p.cash;
   shuffle(s, s.deck);
-  for (let i = n - 1; i >= 0; i--) s.stack.push(augTask(i, 'setup'));
+  shuffle(s, s.order);
+  s.cur = s.order[0];
+  for (let i = n - 1; i >= 0; i--) s.stack.push(augTask(s.order[i], 'setup'));
   run({ s, ev: null });
   return s;
 }
@@ -223,7 +225,13 @@ function setOwner(c: Ctx, tile: number, seat: number): void {
       emit(c, { e: 'co', seat: i, tile, end: true });
     }
   });
-  if (seat >= 0 && r >= 0 && !before && hasMonopoly(s, r, seat)) emit(c, { e: 'monopoly', seat, region: r });
+  if (seat >= 0 && r >= 0 && !before && hasMonopoly(s, r, seat)) {
+    emit(c, { e: 'monopoly', seat, region: r });
+    if (!s.feted.includes(r)) {
+      s.feted.push(r);
+      pay(c, 'bank', seat, BAL.monoCash, 'mono', tile);
+    }
+  }
 }
 
 function giveCard(c: Ctx, seat: number): void {
@@ -321,6 +329,7 @@ function plusOne(c: Ctx, seat: number, built: number): void {
 function build(c: Ctx, seat: number, tile: number, to: number): void {
   const hotel = c.s.lvl[tile] < 3 && to >= 3;
   setLevel(c, seat, tile, to, 'build');
+  if (hotel) pay(c, 'bank', seat, BAL.openCash, 'open', tile);
   if (hotel && flag(c.s.players[seat], 'plusone')) plusOne(c, seat, tile);
 }
 
@@ -493,8 +502,8 @@ function step(c: Ctx, t: Task): boolean {
         s.stack.push({ k: 'turn', seat: s.cur, extra: true });
         return false;
       }
-      const nextSeat = s.players.findIndex((q, i) => i > s.cur && q.alive);
-      s.stack.push(nextSeat < 0 ? { k: 'round' } : { k: 'turn', seat: nextSeat, extra: false });
+      const nextSeat = s.order.slice(s.order.indexOf(s.cur) + 1).find((i) => s.players[i].alive);
+      s.stack.push(nextSeat === undefined ? { k: 'round' } : { k: 'turn', seat: nextSeat, extra: false });
       return false;
     }
     case 'dice': return stepDice(c, t);
@@ -544,7 +553,10 @@ function step(c: Ctx, t: Task): boolean {
       s.stack.pop();
       if (t.amount <= 0) return false;
       const owner = s.owner[t.tile];
-      if (t.paid) fire(c, s.cur, 'tollPaid', t.amount, t.tile);
+      if (t.paid) {
+        if (t.amount >= BAL.comfortFrom) pay(c, 'bank', s.cur, Math.min(BAL.comfortMax, round(t.amount * BAL.comfortRate)), 'comfort', t.tile);
+        fire(c, s.cur, 'tollPaid', t.amount, t.tile);
+      }
       s.players.forEach((q, i) => {
         if (!q.alive || q.co !== t.tile) return;
         emit(c, { e: 'augUse', seat: i, id: flagAug('coown'), tile: t.tile });
@@ -606,7 +618,9 @@ function startRound(c: Ctx): void {
     s.stats.assets.push(s.players.map((p, i) => (p.alive ? assets(s, i) : 0)));
   }
   s.round++;
-  s.cur = s.players.findIndex((p) => p.alive);
+  s.cur = s.order.find((i) => s.players[i].alive)!;
+  add(s, 'bank', -BAL.fundDrip);
+  add(s, 'fund', BAL.fundDrip);
   for (const k of Object.keys(s.dark)) if (!isDark(s, +k)) delete s.dark[k];
   emit(c, { e: 'round', round: s.round, inflation: inflation(s.round) });
   s.stack.push({ k: 'turn', seat: s.cur, extra: false });
@@ -643,6 +657,7 @@ function doNews(c: Ctx, n: NewsCand): void {
     if (!hit.length) notice(c, -1, 'newsNoTarget');
     for (const t of hit) setLevel(c, s.owner[t], t, s.lvl[t] - 1, 'quake');
   }
+  if (n.id === 'holiday') s.players.forEach((p, i) => { if (p.alive) pay(c, 'bank', i, BAL.holiday, 'holiday'); });
   if (n.id === 'aid') {
     let low = -1;
     s.players.forEach((p, i) => {
@@ -709,6 +724,7 @@ function freeFromJail(c: Ctx, how: 'match' | 'tries' | 'card'): void {
   p.jailed = false;
   p.jailTries = 0;
   emit(c, { e: 'free', seat: c.s.cur, how });
+  if (how === 'match') pay(c, 'bank', c.s.cur, BAL.treasure, 'treasure', JAIL);
 }
 
 function settleDice(c: Ctx, t: T<'dice'>, match: number, moves: boolean): void {
@@ -718,6 +734,7 @@ function settleDice(c: Ctx, t: T<'dice'>, match: number, moves: boolean): void {
   const steps = moves ? sum + (t.run ? AUG.runway : 0) : 0;
   s.stack.pop();
   emit(c, { e: 'diceDone', seat, dice: t.dice, sum, steps, match, moves });
+  if (!t.single) pay(c, 'bank', seat, BAL.matchCash[match], 'match', s.players[seat].pos);
   fire(c, seat, 'dice', { sum, match, single: t.single });
   if (!moves) return;
   if (BAL.extraTurnMatch > 0 && match >= BAL.extraTurnMatch && !t.single && !t.wasJailed && !s.noExtra) {
@@ -836,17 +853,28 @@ function arrive(c: Ctx): void {
   }
 }
 
+/** 처음 온 지역이면 여권에 도장을 찍는다 */
+function stamp(c: Ctx, seat: number, region: number): void {
+  const p = c.s.players[seat];
+  if (p.stamps & (1 << region)) return;
+  p.stamps |= 1 << region;
+  pay(c, 'bank', seat, BAL.stampCash, 'stamp', p.pos);
+  if (stampCount(p) % BAL.stampSet === 0) pay(c, 'bank', seat, BAL.stampSetCash, 'stampSet', p.pos);
+}
+
 function arriveLand(c: Ctx, tile: number): void {
   const s = c.s;
   const seat = s.cur;
   const p = s.players[seat];
   const owner = s.owner[tile];
+  if (BOARD[tile].kind === 'city') stamp(c, seat, BOARD[tile].region);
   if (owner < 0) {
     if (landCost(p, tile) > p.cash) notice(c, seat, 'noCash', tile);
     else s.stack.push({ k: 'askBuy', tile });
     return;
   }
   if (owner === seat) {
+    pay(c, 'bank', seat, visitCash(s, tile), 'visit', tile);
     if (BOARD[tile].kind !== 'city') return;
     const l = s.lvl[tile];
     if (l >= maxLevel(p)) notice(c, seat, 'maxed', tile);
@@ -917,6 +945,13 @@ function doKey(c: Ctx, id: string): void {
       pay(c, 'bank', seat, fx.amount, 'keyGain');
       fire(c, seat, 'keyGain', fx.amount);
       return;
+    case 'perCity': {
+      const v = Math.min(40, fx.amount * CITIES.filter((t) => s.owner[t] === seat).length);
+      if (v <= 0) { notice(c, seat, 'noCity'); return; }
+      pay(c, 'bank', seat, v, 'keyGain');
+      fire(c, seat, 'keyGain', v);
+      return;
+    }
     case 'each': {
       let total = 0;
       for (let i = s.players.length - 1; i >= 0; i--) {

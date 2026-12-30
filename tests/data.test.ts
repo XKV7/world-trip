@@ -21,19 +21,19 @@ describe('데이터', () => {
     for (const r of REGION_TILES) expect(r).toHaveLength(3);
     expect(new Set(CITIES.map((t) => BOARD[t].name)).size).toBe(54);
   });
-  it('열쇠 30장: 이동 12, 받기 7, 내기 7, 보관 4', () => {
-    expect(KEYS).toHaveLength(30);
+  it('열쇠 34장: 이동 12, 받기 11, 내기 7, 보관 4', () => {
+    expect(KEYS).toHaveLength(34);
     const n = (g: string): number => KEYS.filter((k) => k.group === g).length;
-    expect([n('이동'), n('받기'), n('내기'), n('보관')]).toEqual([12, 7, 7, 4]);
-    expect(new Set(KEYS.map((k) => k.id)).size).toBe(30);
+    expect([n('이동'), n('받기'), n('내기'), n('보관')]).toEqual([12, 11, 7, 4]);
+    expect(new Set(KEYS.map((k) => k.id)).size).toBe(34);
   });
   it('증강 60종: 실버 22, 골드 22, 프리즘 16', () => {
     expect(AUGMENTS).toHaveLength(60);
     expect(AUGS_BY_TIER.map((t) => t.length)).toEqual([22, 22, 16]);
     expect(new Set(AUGMENTS.map((a) => a.id)).size).toBe(60);
   });
-  it('방해 7종, 뉴스 5종', () => {
+  it('방해 7종, 뉴스 6종', () => {
     expect(DISRUPT_IDS).toHaveLength(7);
-    expect(NEWS_IDS).toHaveLength(5);
+    expect(NEWS_IDS).toHaveLength(6);
   });
 });

@@ -1,18 +1,41 @@
 /** 밸런스 숫자. 조정은 여기서만 한다. (변경 기록: docs/BALANCE.md) */
 export const BAL = {
   startCash: { 2: 300, 3: 260, 4: 220 } as Record<number, number>,
-  salary: 25,
+  salary: 100,
+  /** 내 땅에 도착하면 받는 관광 수입: 지금 통행료의 비율과 상한 */
+  visitRate: 0.2,
+  visitMax: 40,
+  /** 같은 눈 2개, 3개일 때 받는 돈 */
+  matchCash: [0, 0, 5, 20],
+  /** 지역마다 처음 독점한 사람이 받는 돈 */
+  monoCash: 30,
+  /** 라운드마다 은행이 복지기금에 넣는 돈 */
+  fundDrip: 10,
+  /** 여권 도장: 처음 밟는 지역마다, 그리고 stampSet개를 모을 때마다 */
+  stampCash: 10,
+  stampSet: 6,
+  stampSetCash: 50,
+  /** 내 돈으로 호텔을 지었을 때 */
+  openCash: 30,
+  /** 같은 눈으로 무인도를 나갈 때 */
+  treasure: 30,
+  /** 큰 통행료를 낸 사람에게 은행이 돌려주는 비율과 상한 */
+  comfortFrom: 100,
+  comfortRate: 0.1,
+  comfortMax: 60,
+  /** 뉴스 황금연휴 때 모두 받는 돈 */
+  holiday: 40,
   /** 단계별 추가 건설비 (땅값 배수): 별장, 빌딩, 호텔, 랜드마크 */
   build: [0, 0.5, 0.8, 1.2, 1.5],
   /** 단계별 통행료 (땅값 배수): 땅, 별장, 빌딩, 호텔, 랜드마크 */
-  toll: [0.35, 1.4, 3.4, 6, 9],
+  toll: [0.3, 1, 2, 3.2, 5],
   monopoly: 2,
   monopolyNeed: 3,
   transportToll: [0, 6, 14, 28, 50],
-  inflationFrom: 10,
-  inflationEvery: 5,
-  inflationStep: 0.35,
-  lateAfter: 30,
+  inflationFrom: 20,
+  inflationEvery: 10,
+  inflationStep: 0.25,
+  lateAfter: 60,
   lateGrow: 1.15,
   takeover: 2,
   takeoverMaxLevel: 2,
@@ -46,7 +69,7 @@ export const BAL = {
 
 /** 증강 효과 숫자 */
 export const AUG = {
-  salaryPlus: 15,
+  salaryPlus: 40,
   buildOff: 0.75,
   landOff: 0.75,
   insurance: 0.25,
@@ -82,10 +105,10 @@ export const AUG = {
   teleportEvery: 6,
   proxyEvery: 5,
   /** 한 끗 차이를 쓴 뒤 다시 쓸 때까지의 라운드 (1이면 매 턴) */
-  nudgeEvery: 2,
-  rerollEvery: 2,
+  nudgeEvery: 4,
+  rerollEvery: 4,
   /** 네 번째 주사위가 나오는 라운드 간격 (1이면 매 턴) */
-  fourthEvery: 2,
+  fourthEvery: 3,
   /** 무혈 입성으로 공짜가 되는 땅값 상한 */
   freeLandMax: 60,
   juryChoices: 5,
@@ -104,9 +127,10 @@ export const AUG = {
   agencyCash: 6,
 } as const;
 
+/** 이름표(r30, r15, last)는 온라인 보안 규칙에 적혀 있어 바꾸지 않는다. 라운드 수와 이름만 바꾼다. */
 export const MODES = {
-  r30: { name: '30라운드', rounds: 30 },
-  r15: { name: '15라운드', rounds: 15 },
-  last: { name: '파산할 때까지', rounds: 60 },
+  r30: { name: '60라운드', rounds: 60 },
+  r15: { name: '30라운드', rounds: 30 },
+  last: { name: '파산할 때까지', rounds: 100 },
 } as const;
 export type ModeId = keyof typeof MODES;

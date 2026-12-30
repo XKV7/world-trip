@@ -15,7 +15,7 @@ export const DISRUPTS: Readonly<Record<DisruptId, { name: string; aim: AimKind; 
   pickpocket: { name: '소매치기', aim: 'player', text: `상대 현금 ${BAL.pickRate * 100}%(최대 ${BAL.pickMax}만)를 훔친다.` },
 };
 
-export const NEWS_IDS = ['festival', 'strike', 'quake', 'snow', 'aid'] as const;
+export const NEWS_IDS = ['festival', 'strike', 'quake', 'snow', 'aid', 'holiday'] as const;
 export type NewsId = (typeof NEWS_IDS)[number];
 export const NEWS: Readonly<Record<NewsId, { name: string; regional: boolean; text: string }>> = {
   festival: { name: '축제', regional: true, text: '다음 뉴스까지 이 지역 통행료 2배' },
@@ -23,4 +23,5 @@ export const NEWS: Readonly<Record<NewsId, { name: string; regional: boolean; te
   quake: { name: '지진', regional: true, text: '이 지역 건물이 모두 한 단계 무너진다' },
   snow: { name: '폭설', regional: false, text: '이번 라운드는 모두 주사위 1개' },
   aid: { name: '국제 원조', regional: false, text: `총자산 꼴찌에게 ${BAL.aid}만` },
+  holiday: { name: '황금연휴', regional: false, text: `모두 ${BAL.holiday}만씩 받는다` },
 };

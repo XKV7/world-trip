@@ -7,6 +7,7 @@ export type KeyEffect =
   | { k: 'tour' }
   | { k: 'gain'; amount: number }
   | { k: 'each'; amount: number }
+  | { k: 'perCity'; amount: number }
   | { k: 'fine'; amount: number }
   | { k: 'perBuilding'; costs: readonly [number, number, number] }
   | { k: 'halfSale' }
@@ -19,7 +20,7 @@ export interface KeyCard { id: string; group: KeyGroup; title: string; text: str
 const go = (id: string, title: string, text: string, tile: number): KeyCard =>
   ({ id, group: '이동', title, text, fx: { k: 'go', tile } });
 
-/** 30장. 문구는 모두 이 게임을 위해 새로 썼다. */
+/** 34장. 문구는 모두 이 게임을 위해 새로 썼다. */
 export const KEYS: readonly KeyCard[] = [
   go('goStart', '집에 두고 온 여권', '여권을 놓고 왔다! 출발로 돌아가 월급부터 챙긴다.', 0),
   { id: 'goJail', group: '이동', title: '엉뚱한 배표', text: '배를 잘못 탔다. 무인도에 내린다. 월급은 없다.', fx: { k: 'jail' } },
@@ -41,6 +42,10 @@ export const KEYS: readonly KeyCard[] = [
   { id: 'pension', group: '받기', title: '차곡차곡 연금', text: '연금 5만이 들어왔다.', fx: { k: 'gain', amount: 5 } },
   { id: 'birthday', group: '받기', title: '오늘은 내 생일', text: '상대마다 선물값 10만을 준다.', fx: { k: 'each', amount: 10 } },
   { id: 'party', group: '받기', title: '옥상 잔치', text: '상대마다 회비 5만을 낸다.', fx: { k: 'each', amount: 5 } },
+  { id: 'busking', group: '받기', title: '광장의 즉석 공연', text: '모자에 동전이 가득 찼다. 15만.', fx: { k: 'gain', amount: 15 } },
+  { id: 'photo', group: '받기', title: '노을 사진 대상', text: '여행 사진 공모전에서 1등. 상금 25만.', fx: { k: 'gain', amount: 25 } },
+  { id: 'wallet', group: '받기', title: '돌아온 지갑', text: '잃어버린 지갑을 누가 맡겨 놨다. 20만.', fx: { k: 'gain', amount: 20 } },
+  { id: 'postcard', group: '받기', title: '우리 동네 엽서', text: '내 도시마다 엽서가 팔려 4만씩 받는다. (최대 40만)', fx: { k: 'perCity', amount: 4 } },
 
   { id: 'hospital', group: '내기', title: '길거리 음식 배탈', text: '병원비 5만을 낸다.', fx: { k: 'fine', amount: 5 } },
   { id: 'speeding', group: '내기', title: '오토바이 과속', text: '벌금 5만을 낸다.', fx: { k: 'fine', amount: 5 } },

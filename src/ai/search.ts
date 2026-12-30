@@ -2,6 +2,7 @@
  * 어려움 AI. 후보 행동마다 같은 미래 주사위로 7라운드 뒤까지 여러 번 두어 보고, 자산 비중이 가장 높은 것을 고른다.
  * 미래의 난수·열쇠 순서·상대의 방해 카드는 실제 값을 쓰지 않고 매번 새로 섞는다.
  */
+import { BAL } from '../data/balance';
 import { DISRUPTS, type DisruptId } from '../data/disrupts';
 import { assets, clone } from '../engine/calc';
 import { actor, applyFast, legalActions, pending, sameAction } from '../engine/engine';
@@ -46,7 +47,7 @@ function candidates(s: GameState, rnd: Rand): Action[] {
   const out: Action[] = [first];
   const cards = new Map<string, Action[]>();
   for (const a of rest) {
-    if (a.t === 'teleport' || a.t === 'go') tiles.push({ a, v: landingValue(s, s.cur, a.tile) + (a.tile < s.players[s.cur].pos ? 45 : 0) });
+    if (a.t === 'teleport' || a.t === 'go') tiles.push({ a, v: landingValue(s, s.cur, a.tile) + (a.tile < s.players[s.cur].pos ? BAL.salary + 20 : 0) });
     else if (a.t === 'card') cards.set(a.card, [...(cards.get(a.card) ?? []), a]);
     else if (a.t !== 'augReroll' && a.t !== 'swap') out.push(a);
   }

@@ -6,7 +6,7 @@ import type { DisruptId } from '../data/disrupts';
 import { KEY_BY_ID } from '../data/keys';
 import {
   assets, buildCost, capTargets, cheapest, coTargets, heldEscape, landCost, maxLevel, passCount, proxyReady, takeoverCost,
-  swapTargets, teleportReady, tollFor, tollOf, valueAt,
+  swapTargets, teleportReady, tollFor, tollOf, valueAt, visitCash,
 } from '../engine/calc';
 import { actor, cardTargets, matchOf, pending } from '../engine/engine';
 import { flag, fold, heldInRegion } from '../engine/hooks';
@@ -32,7 +32,7 @@ export function landingValue(s: GameState, seat: number, tile: number): number {
   const d = s.dev[tile];
   if (d?.kind === 'mine' && d.seat !== seat && !flag(p, 'immune')) v -= Math.min(BAL.mineMax, p.cash * BAL.mineRate);
   switch (t.kind) {
-    case 'start': return v + 25;
+    case 'start': return v + BAL.salary;
     case 'fund': return v + s.fund;
     case 'jail': return v - (flag(p, 'noJail') ? 0 : 12);
     case 'space': return v + 12;
@@ -43,10 +43,12 @@ export function landingValue(s: GameState, seat: number, tile: number): number {
     case 'trap': return v + 8;
     default: {
       const o = s.owner[tile];
+      if (t.region >= 0 && !(p.stamps & (1 << t.region))) v += BAL.stampCash;
       if (o >= 0 && o !== seat) {
         const toll = tollFor(s, seat, tile);
         return v - (toll > p.cash ? toll * 1.5 : toll);
       }
+      if (o === seat) v += visitCash(s, tile);
       if (t.kind === 'transport') return v + (o < 0 && p.cash >= t.price ? 14 : 0);
       if (o < 0) {
         const cost = landCost(p, tile);
@@ -72,7 +74,7 @@ function bestTile(s: GameState): { tile: number; v: number } {
   let v = -Infinity;
   for (let i = 0; i < SIZE; i++) {
     if (i === p.pos) continue;
-    const x = landingValue(s, s.cur, i) + (i < p.pos ? 45 : 0);
+    const x = landingValue(s, s.cur, i) + (i < p.pos ? BAL.salary + 20 : 0);
     if (x > v) { v = x; tile = i; }
   }
   return { tile, v };
@@ -136,7 +138,7 @@ function chooseCard(s: GameState, rnd: Rand): Action | null {
       const q = s.players[i];
       if (flag(q, 'immune')) return false;
       if (card === 'seize') return !q.seized && !q.jailed;
-      if (card === 'exile') return !q.jailed && s.round <= 20 && !flag(q, 'noJail');
+      if (card === 'exile') return !q.jailed && s.round <= 40 && !flag(q, 'noJail');
       return q.cash >= 100 || (full && q.cash >= 20);
     });
     if (seat >= 0) return { t: 'card', card, seat };
@@ -162,7 +164,7 @@ export function decide(s: GameState, rnd: Rand, randomAug = false): Action {
         const c = chooseCard(s, rnd);
         if (c) return c;
       }
-      if (p.jailed && heldEscape(p) && s.round <= 20) return { t: 'escape' };
+      if (p.jailed && heldEscape(p) && s.round <= 40) return { t: 'escape' };
       if (teleportReady(s, seat)) {
         const b = bestTile(s);
         if (b.v > 35) return { t: 'teleport', tile: b.tile };
@@ -245,9 +247,10 @@ export function decide(s: GameState, rnd: Rand, randomAug = false): Action {
     case 'askKey': {
       const score = (id: string): number => {
         const k = KEY_BY_ID[id];
-        if (k.fx.k === 'go') return landingValue(s, seat, k.fx.tile) + (k.fx.tile < p.pos ? 45 : 0);
+        if (k.fx.k === 'go') return landingValue(s, seat, k.fx.tile) + (k.fx.tile < p.pos ? BAL.salary + 20 : 0);
         if (k.fx.k === 'tour') return 60;
         if (k.fx.k === 'gain') return k.fx.amount;
+        if (k.fx.k === 'perCity') return Math.min(40, k.fx.amount * citiesOwned(s, seat));
         if (k.fx.k === 'each') return k.fx.amount * (s.players.length - 1);
         return { 이동: 0, 받기: 0, 보관: 25, 내기: -15 }[k.group];
       };

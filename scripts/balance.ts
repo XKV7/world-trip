@@ -17,7 +17,7 @@ function work(j: Job): Out {
     o.rounds.push(s.round);
     if (s.players.filter((p) => p.alive).length === 1) o.broke++;
     const share = 1 / s.over!.winners.length;
-    for (const w of s.over!.winners) o.seat[w] += share;
+    for (const w of s.over!.winners) o.seat[s.order.indexOf(w)] += share;
     s.players.forEach((p, i) => {
       for (const a of new Set([...p.augs, ...p.banned])) {
         const r = (o.aug[a] ??= [0, 0]);
@@ -48,7 +48,7 @@ if (process.send) {
   })));
   const med = (a: number[]): number => a.sort((x, y) => x - y)[a.length >> 1];
   for (const mode of ['r30', 'last'] as const) {
-    console.log(mode === 'r30' ? '\n■ 30라운드 모드' : '\n■ 파산할 때까지 (최대 60라운드)');
+    console.log(mode === 'r30' ? '\n■ 60라운드 모드' : '\n■ 파산할 때까지 (최대 100라운드)');
     for (const p of [2, 3, 4]) {
       const os = outs.filter((o) => o.players === p && o.mode === mode);
       const t = os.reduce((a, o) => a + o.n, 0);
@@ -58,7 +58,7 @@ if (process.send) {
       console.log(`${p}인 ${t}판 | 종료 라운드 중앙값 ${med(os.flatMap((o) => o.rounds))} | 한 명만 남아 끝남 ${(broke * 100).toFixed(1)}% | 자리별 승률 ${seat.map((x) => (x * 100).toFixed(1)).join(' / ')}% | 균등값과 최대 차이 ${(dev * 100).toFixed(1)}%p`);
     }
   }
-  console.log('\n■ 3인 30라운드: 증강을 가졌던 자리의 승률 (목표 23~50%)');
+  console.log('\n■ 3인 60라운드: 증강을 가졌던 자리의 승률 (목표 23~50%)');
   const aug: Record<string, [number, number]> = {};
   for (const o of outs) if (o.players === 3 && o.mode === 'r30') for (const [k, [a, b]] of Object.entries(o.aug)) {
     const r = (aug[k] ??= [0, 0]);

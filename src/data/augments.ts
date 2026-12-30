@@ -11,7 +11,6 @@ const def = <T extends string>(list: readonly (readonly [T, string, string])[], 
   list.map(([id, name, text]) => ({ id, name, text, tier }));
 
 const silver = def([
-  ['salary', '월급 협상', `월급이 ${AUG.salaryPlus}만 오른다.`],
   ['corner', '모서리 명당', `판의 네 모서리 칸에 도착할 때마다 ${AUG.cornerCash}만을 받는다.`],
   ['underdog', '역전의 발판', `총자산이 꼴찌인 동안 내는 통행료 ${pct(AUG.underdogOff)} 할인.`],
   ['longhaul', '장거리 노선', `주사위 합이 ${AUG.longMin} 이상이면 ${AUG.longCash}만.`],
@@ -19,6 +18,9 @@ const silver = def([
   ['buzz', '입소문', `상대가 밟을 때마다 그 도시 통행료 +${pct(AUG.buzzStep)}. (최대 +${pct(AUG.buzzStep * AUG.buzzMax)})`],
   ['empire', '교통 제국', '교통 칸을 하나만 가져도 4개를 가진 통행료를 받는다.'],
   ['negotiator', '협상가', `인수 비용이 도시 가치의 ${AUG.negotiator}배로 줄어든다.`],
+  ['shorthaul', '단거리 노선', `주사위 합이 ${AUG.shortMax} 이하면 ${AUG.shortCash}만.`],
+  ['attraction', '관광 명소', `상대가 내 칸을 밟으면 은행에서 ${AUG.attraction}만을 더 받는다.`],
+  ['greeter', '환영 인사', `상대가 출발을 지날 때마다 은행에서 ${AUG.greetCash}만을 받는다.`],
   ['vip', 'VIP 고객', '앞으로 나오는 증강 후보에 실버가 없다.'],
   ['landmark', '랜드마크', '랜드마크가 열리기 전에도 호텔을 랜드마크로 올릴 수 있다.'],
   ['regular', '단골 부동산', `땅값 ${pct(1 - AUG.landOff)} 할인.`],
@@ -52,15 +54,18 @@ const silver = def([
 ], 0);
 
 const gold = def([
-  ['attraction', '관광 명소', `상대가 내 칸을 밟으면 은행에서 ${AUG.attraction}만을 더 받는다.`],
   ['autobuild', '자동 증축', '출발을 지날 때마다 내 도시 하나가 한 단계 자란다.'],
   ['investor', '투자의 귀재', `출발을 지날 때 현금의 ${pct(AUG.interest)}를 이자로 받는다. (최대 ${AUG.interestMax}만)`],
   ['hunter', '더블 헌터', `같은 눈이 2개 이상 나오면 ${AUG.doubleHunter}만.`],
-  ['shorthaul', '단거리 노선', `주사위 합이 ${AUG.shortMax} 이하면 ${AUG.shortCash}만.`],
   ['district', '지역 상권', `한 지역에 정확히 2도시면 그 지역 통행료 +${pct(AUG.districtMult - 1)}.`],
   ['revenge', '앙갚음', `방해를 당하면 ${AUG.revengeCash}만과 방해 카드 1장을 받는다.`],
   ['swap', '맞교환', '한 번, 내 도시 하나를 상대의 빌딩 이하 도시와 건물째 맞바꾼다.'],
   ['materials', '건축 자재 할인', `건설비 ${pct(1 - AUG.buildOff)} 할인.`],
+  ['jury', '특별 심사', `출발에서 받는 증강 후보가 ${AUG.juryChoices}개로 늘어난다.`],
+  ['salary', '월급 협상', `월급이 ${AUG.salaryPlus}만 오른다.`],
+  ['fortress', '철옹성', `상대가 내 도시를 인수하려면 비용을 ${AUG.fortressMult}배로 내야 한다.`],
+  ['revive', '두 번째 인생', `파산을 한 번 막고 ${AUG.revive}만으로 다시 시작한다.`],
+  ['worldbank', '세계 은행', `출발을 지날 때 총자산의 ${pct(AUG.bankRate)}를 받는다. (최대 ${AUG.bankMax}만)`],
   ['megacity', '메가시티', `독점한 지역의 통행료가 ${AUG.megaMult}배 더 오른다.`],
   ['alley', '골목상권', `땅값 ${AUG.alleyMax}만 이하인 내 도시 통행료 ${AUG.alleyMult}배.`],
   ['doublecheck', '두 번 확인', `열쇠 카드를 ${AUG.doubleKeys}장 뽑아 1장을 고른다.`],
@@ -76,7 +81,6 @@ const gold = def([
   ['hub', '허브 공항', `내 교통 칸 하나마다 내 모든 도시 통행료 +${pct(AUG.hubStep)}.`],
   ['courier', '비밀 배송', '출발을 지날 때마다 방해 카드 1장을 받는다.'],
   ['tip', '팁 문화', `통행료를 받을 때마다 은행이 ${pct(AUG.tipRate)}를 얹어 준다.`],
-  ['greeter', '환영 인사', `상대가 출발을 지날 때마다 은행에서 ${AUG.greetCash}만을 받는다.`],
   ['nonstop', '논스톱 비행', '출발을 지날 때마다 한 턴 더.'],
 ], 1);
 
@@ -93,14 +97,10 @@ const prism = def([
   ['copycat', '복제', '상대가 가진 증강 3개 중 하나를 골라 이 증강 대신 갖는다. 같은 증강을 둘이 갖는 유일한 방법이다.'],
   ['immune', '방탄 여권', '상대의 방해 카드, 지뢰, 바리케이드가 통하지 않는다.'],
   ['freeland', '무혈 입성', `땅값 ${AUG.freeLandMax}만 이하인 빈 도시를 공짜로 얻는다.`],
-  ['fortress', '철옹성', `상대가 내 도시를 인수하려면 비용을 ${AUG.fortressMult}배로 내야 한다.`],
-  ['revive', '두 번째 인생', `파산을 한 번 막고 ${AUG.revive}만으로 다시 시작한다.`],
   ['ceiling', '요금 상한제', `통행료를 한 번에 ${AUG.tollCap}만 넘게 내지 않는다. 이 상한은 물가만큼 오른다.`],
   ['charter', '전세기', '출발을 지날 때마다 다음 턴에 굴리는 대신 원하는 칸으로 간다. (예약해서 날아간 턴은 제외)'],
   ['bonusfloor', '덤 한 층', '내 돈으로 건물을 지을 때마다 한 단계가 공짜로 더 올라간다.'],
   ['museum', '증강 박물관', `가진 증강 하나마다 내 모든 도시 통행료 +${pct(AUG.museumStep)}.`],
-  ['worldbank', '세계 은행', `출발을 지날 때 총자산의 ${pct(AUG.bankRate)}를 받는다. (최대 ${AUG.bankMax}만)`],
-  ['jury', '특별 심사', `출발에서 받는 증강 후보가 ${AUG.juryChoices}개로 늘어난다.`],
 ], 2);
 
 /** 바퀴 수와 상관없이 아주 드물게만 나온다 (BAL.legendOdds) */

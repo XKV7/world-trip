@@ -849,6 +849,19 @@ describe('같은 증강은 한 사람만', () => {
       for (const id of new Set(all)) if (all.filter((x) => x === id).length > 1) expect(copied.has(id)).toBe(true);
     }
   });
+  vit('프리즘이 동나면 골드가 대신 나온다', () => {
+    const s = mk(3);
+    aug(s, 1, ...AUGMENTS.filter((a) => a.tier === 2).map((a) => a.id));
+    s.players[0].laps = 3;
+    const n = [0, 0, 0, 0];
+    for (let i = 0; i < 400; i++) {
+      s.rng = i * 7919;
+      s.stack = [{ k: 'endTurn' }, { k: 'askAug', seat: 0, why: 'lab', choices: ['salary'], rerolled: false }];
+      for (const a of (play(s).do({ t: 'augReroll' }).s.stack.at(-1) as Extract<Task, { k: 'askAug' }>).choices) n[AUG_BY_ID[a].tier]++;
+    }
+    expect(n[2]).toBe(0);
+    expect(n[0] / 1200).toBeCloseTo(BAL.tiers[3][0] / 100, 1); // 실버 몫은 늘지 않는다
+  });
   vit('파산한 사람의 증강은 다시 나올 수 있다', () => {
     const s = mk(3);
     aug(s, 1, 'timelord', ...AUGMENTS.filter((a) => a.tier === 2).map((a) => a.id));

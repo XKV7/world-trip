@@ -16,18 +16,19 @@ export type Rand = () => number;
 const RESERVE = 35;
 
 /**
- * 증강의 세기. 쥐여 줬을 때 승률이 오른 폭(%p)에 4를 더한 값이다. docs/BALANCE.md의 등급 재심사 측정값이고,
+ * 증강의 세기. 쥐여 줬을 때 승률이 오른 폭(%p)에 5를 더한 값이다. docs/BALANCE.md의 등급 재심사 측정값이고,
  * 철옹성만은 사람이 해 본 느낌을 따라 올렸다 (AI끼리는 인수를 덜 해서 낮게 나온다).
  */
 const POWER: Record<AugId, number> = {
-  timelord: 33, phoenix: 9, conquest: 24, teleport: 28, charter: 20, runway: 21, reroll: 18, nudge: 18, fourth: 18, ceiling: 15, bonusfloor: 14, proxy: 14,
-  globe: 14, freeland: 11, museum: 11, landlord: 11, earlymono: 10, fortress: 10, copycat: 9, immune: 9, ribbon: 9, worldbank: 8, materials: 10,
-  autobuild: 8, jury: 7, insurance: 7, doublecheck: 7, freepass: 7, punctual: 7, agency: 7, suburb: 7, alley: 7, revenge: 7, skyline: 7,
-  stampfan: 6, courier: 6, capital: 6, hunter: 6, salary: 6, tip: 6, hub: 5, district: 5, investor: 5, grouptour: 5, swap: 5, sturdy: 5,
-  souvenir: 5, lucky: 5, greeter: 5, smuggler: 5, savings: 5, emergency: 4, regular: 4, shorthaul: 4, attraction: 4, escape: 4, corner: 4,
-  housewarming: 4, subscriber: 4, coupon: 4, saboteur: 4, scratch: 4, longhaul: 4, underdog: 4, megacity: 4, nonstop: 4, editor: 4, revive: 4,
-  empire: 3, premium: 3, taxfree: 3, coown: 3, plusone: 3, buzz: 3, used: 3, raiser: 3, villa: 3, tollgate: 3, island: 3, transit: 3,
-  negotiator: 3, vip: 3, miner: 2, tycoon: 2, chain: 2, meal: 2, landmark: 1,
+  timelord: 33, teleport: 25, conquest: 24, runway: 21, nudge: 20, reroll: 20, charter: 20, fourth: 19, ceiling: 19, proxy: 17,
+  bonusfloor: 13, globe: 13, landlord: 11, museum: 11, immune: 10, earlymono: 10, copycat: 10, fortress: 10, freeland: 9, phoenix: 9,
+  ribbon: 8, revenge: 8, materials: 8, courier: 8, jury: 7, autobuild: 7, worldbank: 7, insurance: 7, skyline: 6, tip: 6, suburb: 6,
+  agency: 6, freepass: 6, stampfan: 6, doublecheck: 6, alley: 6, punctual: 6, district: 5, salary: 5, hub: 5, hunter: 5, investor: 5,
+  souvenir: 5, longhaul: 5, nonstop: 5, swap: 5, revive: 5, regular: 4, housewarming: 4, capital: 4, underdog: 4, smuggler: 4,
+  shorthaul: 4, subscriber: 4, lucky: 4, greeter: 4, coupon: 4, emergency: 4, corner: 4, attraction: 4, sturdy: 4, savings: 4,
+  grouptour: 4, megacity: 4, scratch: 3, used: 3, editor: 3, empire: 3, negotiator: 3, escape: 3, raiser: 3, vip: 3, buzz: 3, plusone: 3,
+  taxfree: 3, coown: 3, island: 3, tycoon: 3, saboteur: 3, premium: 3, transit: 3, tollgate: 2, villa: 2, miner: 2, meal: 2, landmark: 2,
+  chain: 2,
 };
 
 /** 이 칸에 도착했을 때의 대략적인 이득(만) */

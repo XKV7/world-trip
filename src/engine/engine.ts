@@ -405,7 +405,8 @@ function rollChoices(s: GameState, seat: number, why: AugWhy, not: readonly AugI
     }
     const r = int(s, 100);
     const tier = r < row[0] ? (vip ? 1 : 0) : r < row[0] + row[1] ? 1 : 2;
-    for (const t of [tier, (tier + 1) % 3, (tier + 2) % 3]) {
+    // 그 등급이 동나면 다른 등급에서. 프리즘이 없으면 골드부터 본다
+    for (const t of tier === 2 ? [2, 1, 0] : [tier, tier + 1, (tier + 2) % 3]) {
       if ((t !== tier && row[t] === 0) || (vip && t === 0)) continue;
       const pool = AUGS_BY_TIER[t].filter((a) =>
         !(why === 'setup' && NOT_AT_START.has(a)) && !(landmarkOpen(s) && BEFORE_LANDMARK.has(a)) && !gone.has(a) && !out.includes(a));

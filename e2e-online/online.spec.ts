@@ -127,25 +127,31 @@ test('방 만들기, 코드 입장, 새로고침 복귀, 중복 전송, 방장 �
   await Promise.all([ca.close(), cb.close()]);
 });
 
-test('네 명이 링크로 모여 함께 하고, 다섯 번째는 못 들어온다', async ({ browser }) => {
+test('사람 넷과 AI 둘이 여섯 자리를 채워 함께 하고, 일곱 번째는 못 들어온다', async ({ browser }) => {
   const names = ['가람', '나래', '다온', '라온'];
   const pages = await Promise.all(names.map(async () => (await browser.newContext({ viewport: { width: 700, height: 420 } })).newPage()));
   const errors = pages.map(watch);
   const code = await create(pages[0], names[0]);
+  // AI가 앞자리에 있으면 사람은 넷째~여섯째 자리에 앉는다
+  for (const n of ['민트', '코코']) {
+    await pages[0].getByRole('button', { name: 'AI 넣기' }).first().click();
+    await expect(pages[0].locator('.lobby')).toContainText(n);
+  }
+  const mine = [0, 3, 4, 5];
   for (let i = 1; i < 4; i++) {
     await joinByLink(pages[i], names[i], code);
     await expect(pages[0].locator('.lobby')).toContainText(names[i]);
   }
-  const fifth = await (await browser.newContext()).newPage();
-  await joinByLink(fifth, '마루', code);
-  await expect(fifth.getByRole('alert')).toContainText('들어갈 수 없다');
-  await fifth.close();
+  const seventh = await (await browser.newContext()).newPage();
+  await joinByLink(seventh, '마루', code);
+  await expect(seventh.getByRole('alert')).toContainText('들어갈 수 없다');
+  await seventh.close();
   // 대기실에서 한 말은 게임에서도 보이고, 태그는 글자 그대로 나온다
   await say(pages[1], '다 왔어? <b>굵게</b>');
   for (const p of pages) await expect(p.locator('.talk')).toContainText('나래 다 왔어? <b>굵게</b>');
-  await pages[0].getByRole('button', { name: '4명으로 시작' }).click();
+  await pages[0].getByRole('button', { name: '6명으로 시작' }).click();
   for (const p of pages) for (const n of names) await expect(p.locator('.players')).toContainText(n, { timeout: 20_000 });
-  for (let i = 0; i < 4; i++) for (let k = 0; k < 4; k++) expect(await evalS(pages[i], `s.controls(${k})`)).toBe(i === k);
+  for (let i = 0; i < 4; i++) for (let k = 0; k < 6; k++) expect(await evalS(pages[i], `s.controls(${k})`)).toBe(mine[i] === k);
   for (const p of pages) await expect(p.locator('.corner .talk')).toContainText('다 왔어?');
   await playUntil(pages, async () => (await round(pages[0])) >= 3, 120_000);
   await same(pages);
@@ -184,26 +190,26 @@ test('열린 방은 목록에서 눌러 들어가고, 잠긴 방은 목록에 �
     await p.goto(`/?${Q}`);
     await p.getByRole('button', { name: '온라인으로 하기' }).click();
     await p.getByLabel('내 이름').fill(name);
-    await expect(room(p, '열림')).toContainText('1/4');
+    await expect(room(p, '열림')).toContainText('1/6');
     await expect(room(p, '잠금')).toHaveCount(0);
   }
   // 코드 없이 들어간다. 보고 있던 사람의 목록은 저절로 바뀐다
   await room(b, '열림').click();
   await expect(b.locator('.roomcode b')).toHaveText(code);
-  await expect(room(c, '열림')).toContainText('2/4');
-  for (let i = 0; i < 2; i++) await a.getByRole('button', { name: 'AI 넣기' }).first().click();
+  await expect(room(c, '열림')).toContainText('2/6');
+  for (let i = 0; i < 4; i++) await a.getByRole('button', { name: 'AI 넣기' }).first().click();
   await expect(room(c, '열림')).toContainText('꽉 참');
   await expect(room(c, '열림')).toBeDisabled();
   await a.getByRole('button', { name: '빼기' }).first().click();
-  await expect(room(c, '열림')).toContainText('3/4');
+  await expect(room(c, '열림')).toContainText('5/6');
   // 방장이 갑자기 꺼지면 내려가고, 남은 사람이 방장이 되어 다시 올린다
   await a.context().close();
   await expect(room(c, '열림')).toHaveCount(0);
-  await expect(room(c, '손님')).toContainText('4', { timeout: 20_000 });
+  await expect(room(c, '손님')).toContainText('5/6', { timeout: 20_000 });
   await b.getByRole('button', { name: '내보내기' }).click();
-  await expect(room(c, '손님')).toContainText('2/4');
+  await expect(room(c, '손님')).toContainText('4/6');
   // 시작하면 목록에서 사라진다
-  await b.getByRole('button', { name: '2명으로 시작' }).click();
+  await b.getByRole('button', { name: '4명으로 시작' }).click();
   await expect(b.locator('.players')).toContainText('손님');
   await expect(room(c, '손님')).toHaveCount(0);
   expect(errors.flat().filter((e) => !/PERMISSION_DENIED|permission_denied/.test(e))).toEqual([]);
@@ -226,5 +232,21 @@ test('24시간 지난 방은 새 방을 만들 때 치우고, 만료됐다고 �
   await put(`rooms/${code}/meta/created`, old);
   await page.reload();
   await expect(page.getByRole('alert')).toContainText('만료된 방');
+  expect(errors.filter((e) => !/PERMISSION_DENIED|permission_denied/.test(e))).toEqual([]);
+});
+
+test('칸 수가 다른 옛 보드로 하던 방은 새 방을 만들라고 알린다', async ({ page, request }) => {
+  const errors = watch(page);
+  const code = await create(page, '하나');
+  await page.getByRole('button', { name: 'AI 넣기' }).first().click();
+  await page.getByRole('button', { name: '2명으로 시작' }).click();
+  await expect(page.locator('.players')).toContainText('하나');
+  const url = `http://127.0.0.1:9000/rooms/${code}/state/json.json?ns=demo-world-trip-default-rtdb`;
+  const headers = { Authorization: 'Bearer owner' };
+  const state = JSON.parse((await (await request.get(url, { headers })).json()) as string) as { owner: number[] };
+  state.owner.length = 84;
+  await request.put(url, { headers, data: JSON.stringify(JSON.stringify(state)) });
+  await page.reload();
+  await expect(page.getByRole('alert')).toContainText('새 버전');
   expect(errors.filter((e) => !/PERMISSION_DENIED|permission_denied/.test(e))).toEqual([]);
 });

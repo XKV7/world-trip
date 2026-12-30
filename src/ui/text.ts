@@ -30,6 +30,7 @@ const WHY: Partial<Record<MoneyWhy, string>> = {
   revive: '두 번째 인생', proxy: '대납', coown: '공동 명의', meal: '기내식',
   stamp: '여권 도장', stampSet: `도장 ${BAL.stampSet}개`, open: '호텔 개장', treasure: '무인도 보물', comfort: '통행료 위로금', holiday: '황금연휴',
   visit: '관광 수입', match: '같은 눈 용돈', mono: '독점 축하금', island: '무인도 별장', subscriber: '뉴스 구독', saboteur: '방해 보조금', tollgate: '톨게이트', agency: '여행사', copycat: '복제', cheer: '꼴찌 응원금',
+  souvenir: '기념품 가게', worldbank: '세계 은행', greeter: '환영 인사', savings: '정기 적금', housewarming: '입주 축하금', scratch: '즉석 복권', corner: '모서리 명당', tip: '팁 문화', lucky: '행운의 숫자',
 };
 export const NOTICE: Readonly<Record<NoticeCode, string>> = {
   noCash: '살 돈이 모자라 지나친다',
@@ -100,7 +101,7 @@ export function logLine(ev: Ev, name: (seat: number) => string): string | null {
     case 'barricade': return `${josa(N, '이/가')} 바리케이드에 막혔다`;
     case 'jail': return `${josa(N, '이/가')} 무인도에 갇혔다`;
     case 'free': return ev.how === 'aug' ? `${josa(N, '은/는')} 갇히지 않는다` : `${josa(N, '이/가')} 무인도에서 나왔다`;
-    case 'space': return `${josa(N, '이/가')} 다음 턴에 우주여행을 떠난다`;
+    case 'space': return `${josa(N, '이/가')} 다음 턴에 원하는 칸으로 떠난다`;
     case 'extra': return `${N}, 한 턴 더`;
     case 'augGet': return `${N} 증강: ${AUG_BY_ID[ev.id].name}`;
     case 'co': return ev.end ? `${BOARD[ev.tile].name} 공동 명의가 끝났다` : `${josa(N, '이/가')} ${BOARD[ev.tile].name} 공동 명의`;

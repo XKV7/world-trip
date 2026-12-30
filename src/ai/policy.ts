@@ -20,13 +20,14 @@ const RESERVE = 35;
  * 철옹성만은 사람이 해 본 느낌을 따라 올렸다 (AI끼리는 인수를 덜 해서 낮게 나온다).
  */
 const POWER: Record<AugId, number> = {
-  timelord: 24, teleport: 16, fourth: 16, nudge: 16, runway: 15, proxy: 15, reroll: 14, globe: 12, earlymono: 10,
-  copycat: 10, landlord: 10, fortress: 10, freeland: 8, immune: 8, jury: 7, materials: 6, punctual: 6, autobuild: 6,
-  revenge: 6, revive: 6, agency: 5, freepass: 5, salary: 5, hunter: 5, insurance: 5, alley: 5, district: 5, vip: 5,
-  underdog: 5, investor: 4, doublecheck: 4, swap: 4, landmark: 4, longhaul: 4, shorthaul: 4, capital: 4, regular: 3,
-  attraction: 3, subscriber: 3, nonstop: 2, smuggler: 2, emergency: 2, plusone: 2, editor: 2, buzz: 2, taxfree: 2,
-  negotiator: 2, premium: 2, raiser: 2, tollgate: 2, coown: 2, transit: 2, used: 2, tycoon: 2, escape: 1, island: 1,
-  saboteur: 1, miner: 1, villa: 1, meal: 1, chain: 1,
+  timelord: 33, teleport: 28, charter: 20, runway: 21, reroll: 18, nudge: 18, fourth: 18, ceiling: 15, bonusfloor: 14, proxy: 14,
+  globe: 14, freeland: 11, museum: 11, landlord: 11, earlymono: 10, fortress: 10, copycat: 9, immune: 9, ribbon: 9, worldbank: 8, materials: 10,
+  autobuild: 8, jury: 7, insurance: 7, doublecheck: 7, freepass: 7, punctual: 7, agency: 7, suburb: 7, alley: 7, revenge: 7, skyline: 7,
+  stampfan: 6, courier: 6, capital: 6, hunter: 6, salary: 6, tip: 6, hub: 5, district: 5, investor: 5, grouptour: 5, swap: 5, sturdy: 5,
+  souvenir: 5, lucky: 5, greeter: 5, smuggler: 5, savings: 5, emergency: 4, regular: 4, shorthaul: 4, attraction: 4, escape: 4, corner: 4,
+  housewarming: 4, subscriber: 4, coupon: 4, saboteur: 4, scratch: 4, longhaul: 4, underdog: 4, megacity: 4, nonstop: 4, editor: 4, revive: 4,
+  empire: 3, premium: 3, taxfree: 3, coown: 3, plusone: 3, buzz: 3, used: 3, raiser: 3, villa: 3, tollgate: 3, island: 3, transit: 3,
+  negotiator: 3, vip: 3, miner: 2, tycoon: 2, chain: 2, meal: 2, landmark: 1,
 };
 
 /** 이 칸에 도착했을 때의 대략적인 이득(만) */
@@ -155,7 +156,9 @@ function chooseCard(s: GameState, rnd: Rand): Action | null {
 function bestLevel(s: GameState, tile: number, from: number, land: number, reserve: number): number {
   const p = s.players[s.cur];
   let l = from;
-  while (l < maxLevel(s, s.cur) && p.cash - land - buildCost(p, tile, from, l + 1) >= reserve) l++;
+  // 덤으로 한 단계가 더 올라가면 마지막 단계는 돈을 내지 않는다
+  const top = maxLevel(s, s.cur) - (flag(p, 'bonusFloor') && from < maxLevel(s, s.cur) - 1 ? 1 : 0);
+  while (l < top && p.cash - land - buildCost(p, tile, from, l + 1) >= reserve) l++;
   return l;
 }
 

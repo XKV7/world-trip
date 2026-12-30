@@ -1,6 +1,6 @@
 import type { AugId } from '../src/data/augments';
 import { BAL } from '../src/data/balance';
-import { tileByName } from '../src/data/board';
+import { BOARD, REGIONS, SIZE, tileByName } from '../src/data/board';
 import type { DisruptId } from '../src/data/disrupts';
 import { clone } from '../src/engine/calc';
 import { apply, legalActions, newGame, pending } from '../src/engine/engine';
@@ -8,6 +8,8 @@ import { int } from '../src/engine/rng';
 import type { Action, Ev, EvKind, EvOf, GameState, MoneyWhy } from '../src/engine/types';
 
 export const T = tileByName;
+/** 도시가 속한 지역 번호 */
+export const region = (name: string): number => BOARD[T(name)].region;
 /** 물가 100%일 때 서울(땅값 80)의 단계별 통행료 */
 export const SEOUL = BAL.toll.map((m) => Math.round(80 * m));
 export const [S0, S1, S2, S3, S4] = SEOUL;
@@ -20,7 +22,7 @@ export function mk(players = 2, cash = 1000): GameState {
   s.order = s.players.map((_, i) => i);
   s.cur = 0;
   // 여권 도장은 따로 확인하므로 미리 다 찍어 둔다
-  s.players.forEach((p) => { p.cash = cash; p.stamps = 2 ** 18 - 1; });
+  s.players.forEach((p) => { p.cash = cash; p.stamps = 2 ** REGIONS.length - 1; });
   s.bank = -cash * players;
   return s;
 }
@@ -56,7 +58,7 @@ export class Play {
   /** tile 바로 앞에서 출발해 정확히 도착한다 (4칸, 서로 다른 눈은 아님) */
   land(tile: number, dice = [1, 2, 4]): this {
     const n = dice.reduce((a, b) => a + b, 0);
-    this.s.players[this.s.cur].pos = (tile - n + 84) % 84;
+    this.s.players[this.s.cur].pos = (tile - n + SIZE) % SIZE;
     return this.roll(...dice);
   }
   get k(): string | undefined { return pending(this.s)?.k; }

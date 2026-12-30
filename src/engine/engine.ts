@@ -4,17 +4,17 @@
  */
 import { AUGS_BY_TIER, type AugId } from '../data/augments';
 import { AUG, BAL, type ModeId } from '../data/balance';
-import { BOARD, CITIES, FUND, JAIL, REGIONS, REGION_TILES, SIZE } from '../data/board';
+import { BOARD, CITIES, CORNERS, FUND, JAIL, REGIONS, REGION_TILES, SIZE } from '../data/board';
 import { DISRUPT_IDS, DISRUPTS, NEWS, NEWS_IDS, type DisruptId } from '../data/disrupts';
 import { KEY_BY_ID, KEYS } from '../data/keys';
 import {
   assets, buildCost, canSwap, capTargets, cheapest, clone, coTargets, down, handLimit,
-  hasMonopoly, heldEscape, heldPass, inflation, isDark, isBehind, landmarkOpen,
+  hasMonopoly, heldEscape, heldPass, inflation, isDark, isBehind, owedCtx, landmarkOpen,
   landCost, liquidation, maxLevel, maxRounds, passCount, proxyReady, rank, sellGain, takeoverCost, teleportReady,
   swapTargets, tollFor, tollOf, stampCount, valueAt, visitCash, fourthReady, nudgeReady, rerollReady,
 } from './calc';
 import {
-  cardsOnGain, cardsOnVictim, cashHook, flag, flagAug, fold, BEFORE_LANDMARK, NOT_AT_START, passesOnGain, regionsHeld, round,
+  cardsOnGain, cardsOnPass, cardsOnVictim, cashHook, flag, flagAug, fold, foldIds, BEFORE_LANDMARK, NOT_AT_START, passesOnGain, regionsHeld, round,
   type CashHook, type CashHooksCtx,
 } from './hooks';
 import { int, pick, shuffle } from './rng';
@@ -165,7 +165,7 @@ export function cardTargets(s: GameState, card: DisruptId): Action[] {
     });
   } else {
     for (const i of CITIES) {
-      if (foe(s.owner[i]) && s.players[s.owner[i]].cap !== i && (card === 'typhoon' ? s.lvl[i] > 0 : !isDark(s, i))) r.push({ t: 'card', card, tile: i });
+      if (foe(s.owner[i]) && s.players[s.owner[i]].cap !== i && (card === 'typhoon' ? s.lvl[i] > 0 && !flag(s.players[s.owner[i]], 'sturdy') : !isDark(s, i))) r.push({ t: 'card', card, tile: i });
     }
   }
   return r;
@@ -287,11 +287,20 @@ function passStart(c: Ctx, exact: boolean): void {
   emit(c, { e: 'pass', seat, exact });
   pay(c, 'bank', seat, round(fold(p, 'salary', BAL.salary, exact)), 'salary', 0);
   if (last) pay(c, 'bank', seat, BAL.lastSalary, 'cheer', 0);
-  fire(c, seat, 'passStart', regionsHeld(s, seat), 0);
+  const mine = CITIES.filter((t) => s.owner[t] === seat).length;
+  fire(c, seat, 'passStart', { regions: regionsHeld(s, seat), cities: mine, worth: assets(s, seat) }, 0);
+  s.players.forEach((q, i) => { if (i !== seat && q.alive) fire(c, i, 'otherPass', null, 0); });
+  for (let i = cardsOnPass(p); i > 0; i--) giveCard(c, seat);
   if (flag(p, 'autobuild')) autoBuild(c, seat);
   if (flag(p, 'nonstop') && !s.noExtra) {
     p.extra = true;
     emit(c, { e: 'extra', seat, why: 'nonstop' });
+  }
+  // 날아온 턴에는 다시 예약하지 않는다. 그러면 매 턴 출발을 지나 끝없이 날 수 있다
+  if (flag(p, 'charter') && !s.noExtra) {
+    p.space = true;
+    emit(c, { e: 'augUse', seat, id: flagAug('charter'), tile: 0 });
+    emit(c, { e: 'space', seat });
   }
   s.stack.push(augTask(seat, 'pass'));
 }
@@ -329,9 +338,15 @@ function plusOne(c: Ctx, seat: number, built: number): void {
 }
 /** 내 돈으로 짓기 */
 function build(c: Ctx, seat: number, tile: number, to: number): void {
-  const hotel = c.s.lvl[tile] < 3 && to >= 3;
+  const p = c.s.players[seat];
+  const from = c.s.lvl[tile];
   setLevel(c, seat, tile, to, 'build');
-  if (hotel) pay(c, 'bank', seat, BAL.openCash, 'open', tile);
+  if (flag(p, 'bonusFloor') && to < maxLevel(c.s, seat)) {
+    emit(c, { e: 'augUse', seat, id: flagAug('bonusFloor'), tile });
+    setLevel(c, seat, tile, to + 1, 'auto');
+  }
+  const hotel = from < 3 && c.s.lvl[tile] >= 3;
+  if (hotel) pay(c, 'bank', seat, fold(p, 'openCash', BAL.openCash, null), 'open', tile);
   if (hotel && flag(c.s.players[seat], 'plusone')) plusOne(c, seat, tile);
 }
 
@@ -361,7 +376,7 @@ function gainAug(c: Ctx, seat: number, id: AugId): void {
     // 고른 증강이 이 자리를 대신한다
     p.augs.pop();
     p.banned.push(id);
-    const pool = [...new Set(c.s.players.flatMap((q, i) => (i !== seat && q.alive ? q.augs : [])))]
+    const pool = [...new Set(othersAugs(c.s, seat))]
       .filter((a) => !p.augs.includes(a) && !p.banned.includes(a) && !(landmarkOpen(c.s) && BEFORE_LANDMARK.has(a)));
     if (pool.length) c.s.stack.push({ k: 'askAug', seat, why: 'copy', choices: shuffle(c.s, pool).slice(0, 3), rerolled: true });
     else {
@@ -371,15 +386,20 @@ function gainAug(c: Ctx, seat: number, id: AugId): void {
   }
 }
 
+/** 살아 있는 상대들이 가진 증강 */
+const othersAugs = (s: GameState, seat: number): AugId[] => s.players.flatMap((q, i) => (i !== seat && q.alive ? q.augs : []));
+
+/** 후보에는 내가 가졌거나 써 버린 것, 상대가 가진 것이 나오지 않는다. 상대 것은 복제로만 얻는다 */
 function rollChoices(s: GameState, seat: number, why: AugWhy, not: readonly AugId[]): AugId[] {
   const p = s.players[seat];
   const row = BAL.tiers[why === 'setup' ? 0 : Math.min(p.laps, 3)];
   const n = why === 'pass' ? fold(p, 'passChoices', BAL.augChoices, null) : BAL.augChoices;
   const vip = flag(p, 'vip');
+  const gone = new Set<AugId>([...p.augs, ...p.banned, ...othersAugs(s, seat), ...not]);
   const out: AugId[] = [];
   for (let i = 0; i < n; i++) {
     if (int(s, BAL.legendOdds) === 0) {
-      const pool = AUGS_BY_TIER[3].filter((a) => !p.augs.includes(a) && !p.banned.includes(a) && !out.includes(a) && !not.includes(a));
+      const pool = AUGS_BY_TIER[3].filter((a) => !gone.has(a) && !out.includes(a));
       if (pool.length) { out.push(pick(s, pool)); continue; }
     }
     const r = int(s, 100);
@@ -387,7 +407,7 @@ function rollChoices(s: GameState, seat: number, why: AugWhy, not: readonly AugI
     for (const t of [tier, (tier + 1) % 3, (tier + 2) % 3]) {
       if ((t !== tier && row[t] === 0) || (vip && t === 0)) continue;
       const pool = AUGS_BY_TIER[t].filter((a) =>
-        !(why === 'setup' && NOT_AT_START.has(a)) && !(landmarkOpen(s) && BEFORE_LANDMARK.has(a)) && !p.augs.includes(a) && !p.banned.includes(a) && !out.includes(a) && !not.includes(a));
+        !(why === 'setup' && NOT_AT_START.has(a)) && !(landmarkOpen(s) && BEFORE_LANDMARK.has(a)) && !gone.has(a) && !out.includes(a));
       if (pool.length) { out.push(pick(s, pool)); break; }
     }
   }
@@ -568,6 +588,7 @@ function step(c: Ctx, t: Task): boolean {
         if (t.amount >= BAL.comfortFrom) pay(c, 'bank', s.cur, Math.min(BAL.comfortMax, round(t.amount * BAL.comfortRate)), 'comfort', t.tile);
         fire(c, s.cur, 'tollPaid', t.amount, t.tile);
       }
+      if (owner >= 0) fire(c, owner, 'tollGot', t.amount, t.tile);
       s.players.forEach((q, i) => {
         if (!q.alive || q.co !== t.tile) return;
         emit(c, { e: 'augUse', seat: i, id: flagAug('coown'), tile: t.tile });
@@ -633,6 +654,7 @@ function startRound(c: Ctx): void {
   add(s, 'fund', BAL.fundDrip);
   for (const k of Object.keys(s.dark)) if (!isDark(s, +k)) delete s.dark[k];
   emit(c, { e: 'round', round: s.round, inflation: inflation(s.round) });
+  s.players.forEach((p, i) => { if (p.alive) fire(c, i, 'roundStart', null); });
   s.stack.push({ k: 'turn', seat: s.cur, extra: false });
   if (s.round % BAL.newsEvery !== 0) return;
   s.festival = -1;
@@ -665,7 +687,8 @@ function doNews(c: Ctx, n: NewsCand): void {
   if (n.id === 'quake') {
     const hit = REGION_TILES[n.region].filter((t) => s.lvl[t] > 0);
     if (!hit.length) notice(c, -1, 'newsNoTarget');
-    for (const t of hit) setLevel(c, s.owner[t], t, s.lvl[t] - 1, 'quake');
+    for (const t of hit) if (flag(s.players[s.owner[t]], 'sturdy')) emit(c, { e: 'augUse', seat: s.owner[t], id: flagAug('sturdy'), tile: t });
+    else setLevel(c, s.owner[t], t, s.lvl[t] - 1, 'quake');
   }
   if (n.id === 'holiday') s.players.forEach((p, i) => { if (p.alive) pay(c, 'bank', i, BAL.holiday, 'holiday'); });
   if (n.id === 'aid') {
@@ -832,10 +855,12 @@ function arrive(c: Ctx): void {
       victim(c, seat);
     }
   }
+  if (CORNERS.includes(tile)) fire(c, seat, 'corner', null, tile);
   switch (BOARD[tile].kind) {
     case 'start': return;
     case 'city': case 'transport': arriveLand(c, tile); return;
     case 'key': {
+      fire(c, seat, 'keyTile', null, tile);
       const cards = Array.from({ length: fold(p, 'keyDraw', 1, null) }, () => draw(s));
       s.stack.push(cards.length > 1 ? { k: 'askKey', cards } : { k: 'keyDo', card: cards[0] });
       return;
@@ -868,8 +893,8 @@ function stamp(c: Ctx, seat: number, region: number): void {
   const p = c.s.players[seat];
   if (p.stamps & (1 << region)) return;
   p.stamps |= 1 << region;
-  pay(c, 'bank', seat, BAL.stampCash, 'stamp', p.pos);
-  if (stampCount(p) % BAL.stampSet === 0) pay(c, 'bank', seat, BAL.stampSetCash, 'stampSet', p.pos);
+  pay(c, 'bank', seat, fold(p, 'stampCash', BAL.stampCash, null), 'stamp', p.pos);
+  if (stampCount(p) % BAL.stampSet === 0) pay(c, 'bank', seat, fold(p, 'stampCash', BAL.stampSetCash, null), 'stampSet', p.pos);
 }
 
 function arriveLand(c: Ctx, tile: number): void {
@@ -896,7 +921,8 @@ function arriveLand(c: Ctx, tile: number): void {
   if (BOARD[tile].kind === 'city') s.stack.push({ k: 'askTakeover', tile });
   else if (flag(p, 'transit')) { notice(c, seat, 'transit', tile); return; }
   const amount = tollFor(s, seat, tile);
-  if (amount < tollOf(s, tile)) emit(c, { e: 'augUse', seat, id: flagAug('underdog'), tile });
+  const full = tollOf(s, tile);
+  if (amount < full) for (const id of foldIds(p, 'tollOwed', full, owedCtx(s, seat))) emit(c, { e: 'augUse', seat, id, tile });
   s.stack.push({ k: 'askToll', tile, amount });
   // 이번 통행료를 정한 뒤에 소문이 퍼진다
   if (BOARD[tile].kind === 'city' && flag(s.players[owner], 'buzz') && (s.buzz[tile] ?? 0) < AUG.buzzMax) {
@@ -1086,6 +1112,7 @@ function act(c: Ctx, a: Action): void {
         pay(c, s.cur, 'bank', cost, 'build', tile);
         build(c, s.cur, tile, a.lvl);
       }
+      fire(c, s.cur, 'bought', null, tile);
       break;
     }
     case 'build': {

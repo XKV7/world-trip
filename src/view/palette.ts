@@ -3,12 +3,15 @@ export const SEATS = [
   { name: '파랑', color: '#1f63d6', dark: '#123b85', soft: '#d5e4ff', pattern: 'dot' },
   { name: '초록', color: '#1d9a55', dark: '#0f5b31', soft: '#d2f2df', pattern: 'check' },
   { name: '노랑', color: '#f2b200', dark: '#8a6100', soft: '#fff0c2', pattern: 'wave' },
+  { name: '보라', color: '#8a3fd1', dark: '#521f85', soft: '#ead9fb', pattern: 'ring' },
+  { name: '검정', color: '#3b4048', dark: '#23272d', soft: '#dfe2e6', pattern: 'cross' },
 ] as const;
 
-/** 지역 18색. 자리 색보다 채도를 낮춰 섞여 보이지 않게 한다. */
+/** 지역 24색. 자리 색보다 채도를 낮춰 섞여 보이지 않게 한다. */
 export const REGION_COLORS: readonly string[] = [
-  '#7fc8b2', '#e6a578', '#c9a96f', '#b5674d', '#ddc887', '#e3b9a4', '#74b7d3', '#8fae5d', '#a794b5',
-  '#86a3cd', '#a98656', '#eba9ac', '#529c9c', '#c27d88', '#a3c9d8', '#647f9f', '#8f7590', '#b5566b',
+  '#7fc8b2', '#c9c56b', '#e6a578', '#c9a96f', '#b5674d', '#ddc887', '#e3b9a4', '#9b7fa8',
+  '#74b7d3', '#8fae5d', '#c98f5e', '#a794b5', '#86a3cd', '#6fc3c9', '#a98656', '#eba9ac',
+  '#529c9c', '#c27d88', '#a3c9d8', '#b9c4dd', '#647f9f', '#8f7590', '#d98b6a', '#b5566b',
 ];
 
 export const INK = '#0e3b43';

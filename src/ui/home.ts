@@ -1,5 +1,6 @@
 import { GAME_NAME } from '../data/names';
 import { MODES, type ModeId } from '../data/balance';
+import { SIZE } from '../data/board';
 import { CHARACTERS, fixLook, type Look, randomLook } from '../data/looks';
 import { LocalSession } from '../net/local';
 import { cleanCode, onlineReady } from '../net/config';
@@ -11,9 +12,9 @@ import { menuPanel } from './menu';
 import { saveSettings, settings } from './settings';
 import { wardrobe } from './wardrobe';
 
-export const AI_NAMES = ['민트', '코코', '바람', '두부'];
+export const AI_NAMES = ['민트', '코코', '바람', '두부', '보리', '호두'];
 export const AI_LABEL: Record<AiLevel, string> = { easy: '쉬움', normal: '보통', hard: '어려움' };
-export const MAX_SEATS = 4;
+export const MAX_SEATS = 6;
 
 /** 내 외형. 처음이면 하나 뽑아 저장한다 */
 export function myLook(): Look {
@@ -45,7 +46,7 @@ export class Home {
     this.stage.rig.set('full');
     const save = LocalSession.saved();
     this.root.replaceChildren(h('div', { class: 'home' },
-      h('div', { class: 'title' }, h('h1', {}, GAME_NAME), h('p', {}, '주사위 세 개로 세계 84칸을 도는 보드게임')),
+      h('div', { class: 'title' }, h('h1', {}, GAME_NAME), h('p', {}, `주사위 세 개로 세계 ${SIZE}칸을 도는 보드게임`)),
       h('div', { class: 'panel homecard' },
         save ? btn([h('b', {}, '이어하기'), h('small', {}, `${save.state.round}라운드 · ${save.seats.map((s) => s.name).join(', ')}`)], () => this.play(new LocalSession(save.seats, save.state)), 'main wide two') : null,
         btn('한 기기에서 하기', () => this.local(), save ? 'wide' : 'main wide'),

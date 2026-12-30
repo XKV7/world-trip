@@ -1,6 +1,6 @@
 # 지구 한바퀴
 
-주사위 세 개로 세계 84칸을 도는 2~4인용 3D 보드게임. 한 기기에서 돌아가며 하거나, 친구에게 링크를 보내 온라인으로 최대 4명이 함께 한다. 빈자리는 AI가 채운다.
+주사위 세 개로 세계 104칸을 도는 2~6인용 3D 보드게임. 한 기기에서 돌아가며 하거나, 친구에게 링크를 보내 온라인으로 최대 6명이 함께 한다. 빈자리는 AI가 채운다.
 
 ## 실행
 
@@ -71,7 +71,7 @@ GitHub Secrets는 필요 없다. **서비스 계정 JSON 키는 쓰지 않는다
 | `npm test` | 규칙 엔진, 주사위, AI | |
 | `npx vite build && npm run e2e` | 브라우저로 한 판 끝까지, 이어하기, 꾸미기 | 처음 한 번 `npx playwright install chromium` |
 | `npm run test:rules` | 보안 규칙 | Java 25 이상 |
-| `npm run e2e:online` | 브라우저 2개와 4개로 온라인 | Java 25 이상 |
+| `npm run e2e:online` | 브라우저 2개와 4개로 온라인 (AI 포함 6자리) | Java 25 이상 |
 | `npm run balance` | 자리·증강 밸런스 측정 | |
 | `npm run ai-match` | 어려움 대 보통 300판 | |
 

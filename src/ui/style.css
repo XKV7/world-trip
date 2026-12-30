@@ -221,18 +221,33 @@ input, select { min-height: 44px; padding: 6px 12px; border: 2px solid var(--lin
   .corner { width: 210px; } .cams { flex-direction: column; bottom: calc(14px + var(--safe-b)); }
   .dock { width: min(700px, calc(100vw - 170px)); }
 }
+/* 다섯 명부터: 넓은 화면은 한 줄에 세 단으로 쌓고, 태블릿은 세 개씩 두 줄로 놓는다 */
+@media (min-width: 1181px) {
+  .players:is([data-n='5'], [data-n='6']) { gap: 6px; }
+  .players:is([data-n='5'], [data-n='6']) .ptag { flex: 1 1 0; max-width: 190px; height: 66px; flex-wrap: wrap; align-content: center; gap: 0 5px; padding: 3px 7px 3px 6px; border-left-width: 7px; }
+  .players:is([data-n='5'], [data-n='6']) .mark { width: 18px; height: 18px; } .players:is([data-n='5'], [data-n='6']) .who { flex: 1 0 60%; } .players:is([data-n='5'], [data-n='6']) .name { font-size: 14px; line-height: 1.25; } .players:is([data-n='5'], [data-n='6']) .chips { font-size: 11.5px; }
+  .players:is([data-n='5'], [data-n='6']) .money { width: 100%; display: flex; justify-content: space-between; align-items: baseline; } .players:is([data-n='5'], [data-n='6']) .cash { font-size: 18px; } .players:is([data-n='5'], [data-n='6']) .asset { font-size: 11.5px; }
+}
+@media (max-width: 1180px) and (min-width: 701px) {
+  .players:is([data-n='5'], [data-n='6']) { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; } .players:is([data-n='5'], [data-n='6']) .ptag { height: 46px; } .players:is([data-n='5'], [data-n='6']) .ptag.now { transform: none; } .players:is([data-n='5'], [data-n='6']) .ptag.now::after { display: none; } .players:is([data-n='5'], [data-n='6']) .cash { font-size: 18px; } .players:is([data-n='5'], [data-n='6']) .mark { width: 18px; height: 18px; }
+  .hud:has(.players:is([data-n='5'], [data-n='6'])) .banners { top: 122px; }
+}
+@media (max-width: 900px) and (min-width: 701px) {
+  .top:has(.players:is([data-n='5'], [data-n='6'])) { flex-wrap: wrap; } .top .players:is([data-n='5'], [data-n='6']) { order: 3; flex: 1 0 100%; } .hud:has(.players:is([data-n='5'], [data-n='6'])) .banners { top: 186px; }
+}
 /* 폰 */
 @media (max-width: 700px) {
+  .hud:has(.players:is([data-n='5'], [data-n='6'])) { --more: 28px; }
   body { font-size: 14.5px; }
   .top { left: 6px; right: 6px; top: calc(6px + var(--safe-t)); display: grid; grid-template-columns: 1fr auto; gap: 5px; }
   .status { height: 44px; gap: 8px; padding: 3px 10px; min-width: 0; overflow: hidden; } .status b { font-size: 17px; margin-left: 3px; } .status small { font-size: 11.5px; } .newschip { font-size: 12px; padding: 2px 6px; overflow: hidden; text-overflow: ellipsis; }
-  .players { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr; gap: 5px; } .players[data-n='3'] { grid-template-columns: repeat(3, 1fr); }
+  .players { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr; gap: 5px; } .players:is([data-n='3'], [data-n='5'], [data-n='6']) { grid-template-columns: repeat(3, 1fr); }
   .ptag { height: 46px; padding: 3px 7px 3px 5px; gap: 5px; border-left-width: 6px; } .ptag .mark { width: 16px; height: 16px; } .ptag.now { transform: none; } .cash { font-size: 17px; } .asset, .chips { font-size: 11px; } .chips { gap: 4px; } .name { font-size: 13px; line-height: 1.25; }
-  .players[data-n='3'] .ptag { flex-wrap: wrap; height: 60px; gap: 0 4px; } .players[data-n='3'] .who { flex: 1 0 70%; } .players[data-n='3'] .money { width: 100%; display: flex; justify-content: space-between; align-items: baseline; } .players[data-n='3'] .chips .chip:nth-child(-n+2) { display: none; }
+  .players:is([data-n='3'], [data-n='5'], [data-n='6']) .ptag { flex-wrap: wrap; height: 60px; gap: 0 4px; } .players:is([data-n='3'], [data-n='5'], [data-n='6']) .who { flex: 1 0 70%; } .players:is([data-n='3'], [data-n='5'], [data-n='6']) .money { width: 100%; display: flex; justify-content: space-between; align-items: baseline; } .players:is([data-n='3'], [data-n='5'], [data-n='6']) .chips .chip:nth-child(-n+2) { display: none; }
   .tools .btn { min-height: 44px; padding: 4px 9px; } .tools { gap: 4px; }
-  .cams { right: 6px; bottom: auto; top: calc(166px + var(--safe-t)); flex-direction: column; } .cams .btn { padding: 4px 8px; font-size: 13px; }
+  .cams { right: 6px; bottom: auto; top: calc(166px + var(--more, 0px) + var(--safe-t)); flex-direction: column; } .cams .btn { padding: 4px 8px; font-size: 13px; }
   .corner { left: 6px; width: 200px; } .log { max-height: 46px; font-size: 12px; padding: 4px 8px; } .talk { font-size: 13px; }
-  .hud .corner:not(:has(.chat)) { bottom: auto; top: calc(166px + var(--safe-t)); }
+  .hud .corner:not(:has(.chat)) { bottom: auto; top: calc(166px + var(--more, 0px) + var(--safe-t)); }
   /* 대기실에서는 자리가 없어 방 카드 아래에 놓는다 */
   .home .corner { position: static; width: 100%; } .home:has(.corner) { gap: 8px; }
   .chat:focus-within .talk { max-height: 110px; }

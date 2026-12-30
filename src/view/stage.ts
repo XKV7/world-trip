@@ -65,7 +65,7 @@ export class Stage {
     this.fx = new Fx(this.tl, this.vertex);
     this.sun.position.set(-15, 26, 13);
     const c = this.sun.shadow.camera;
-    c.left = -18; c.right = 18; c.top = 13; c.bottom = -13; c.near = 5; c.far = 60;
+    c.left = -22; c.right = 22; c.top = 15; c.bottom = -15; c.near = 5; c.far = 60;
     this.sun.shadow.bias = -0.0006;
     this.sun.shadow.normalBias = 0.03;
     this.scene.add(this.board.group, this.dice.mesh, this.fx.group, this.sun, this.hemi);

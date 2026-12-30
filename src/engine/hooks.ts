@@ -4,7 +4,7 @@
  */
 import type { AugId } from '../data/augments';
 import { AUG } from '../data/balance';
-import { BOARD, REGION_TILES } from '../data/board';
+import { BOARD, REGION_TILES, TRANSPORTS } from '../data/board';
 import type { GameState, MoneyWhy, Player } from './types';
 
 /** 유일한 반올림 */
@@ -17,9 +17,17 @@ interface NumHooks {
   salary: boolean;
   /** ctx = 원래 땅값 */
   landCost: number;
-  buildCost: null;
+  /** 올라갈 단계 */
+  buildCost: number;
   cityToll: TollCtx;
-  transportToll: null;
+  /** 4개를 다 가졌을 때의 통행료 */
+  transportToll: number;
+  /** 이 사람이 낼 통행료 */
+  tollOwed: { last: () => boolean; inflation: number };
+  /** 여권 도장, 관광 수입, 호텔 개장 축하금 */
+  stampCash: null;
+  visitCash: null;
+  openCash: null;
   sellRate: null;
   takeoverRate: null;
   /** 내 도시를 상대가 인수할 때 비용에 곱하는 값 */
@@ -45,7 +53,7 @@ const NUM: { [H in NumHook]: readonly (readonly [AugId, (v: number, ctx: NumHook
     ['regular', (v) => v * AUG.landOff],
     ['freeland', (v, price) => (price <= AUG.freeLandMax ? 0 : v)],
   ],
-  buildCost: [['materials', (v) => v * AUG.buildOff]],
+  buildCost: [['materials', (v) => v * AUG.buildOff], ['suburb', (v, lvl) => (lvl === 1 ? 0 : v)]],
   cityToll: [
     ['landlord', (v) => v * AUG.landlord],
     ['alley', (v, c) => (BOARD[c.tile].price <= AUG.alleyMax ? v * AUG.alleyMult : v)],
@@ -53,9 +61,21 @@ const NUM: { [H in NumHook]: readonly (readonly [AugId, (v: number, ctx: NumHook
     ['villa', (v, c) => (c.lvl === 1 ? v * AUG.villaMult : v)],
     ['buzz', (v, c) => v * (1 + AUG.buzzStep * Math.min(AUG.buzzMax, c.s.buzz[c.tile] ?? 0))],
     ['capital', (v, c) => (c.s.players[c.owner].cap === c.tile ? v * AUG.capitalMult : v)],
+    ['skyline', (v, c) => (c.lvl >= 3 ? v * AUG.skylineMult : v)],
+    ['hub', (v, c) => v * (1 + AUG.hubStep * TRANSPORTS.filter((t) => c.s.owner[t] === c.owner).length)],
+    ['megacity', (v, c) => (c.monopoly ? v * AUG.megaMult : v)],
+    ['museum', (v, c) => v * (1 + AUG.museumStep * c.s.players[c.owner].augs.length)],
     ['globe', (v, c) => (regionsHeld(c.s, c.owner) >= AUG.globeRegions ? v * AUG.globeMult : v)],
   ],
-  transportToll: [['tycoon', (v) => v * AUG.transportMult]],
+  tollOwed: [
+    ['underdog', (v, c) => (c.last() ? round(v * (1 - AUG.underdogOff)) : v)],
+    ['coupon', (v) => Math.max(1, v - AUG.couponOff)],
+    ['ceiling', (v, c) => Math.min(v, round(AUG.tollCap * c.inflation))],
+  ],
+  stampCash: [['stampfan', (v) => v * AUG.stampMult]],
+  visitCash: [['grouptour', (v) => v * AUG.visitMult]],
+  openCash: [['ribbon', (v) => v * AUG.openMult]],
+  transportToll: [['empire', (_, all) => all], ['tycoon', (v) => v * AUG.transportMult]],
   sellRate: [['used', () => AUG.usedRate]],
   takeoverRate: [['negotiator', () => AUG.negotiator]],
   defenseMult: [['fortress', () => AUG.fortressMult]],
@@ -78,6 +98,17 @@ export function fold<H extends NumHook>(p: Player, hook: H, value: number, ctx: 
   return v;
 }
 
+/** 값을 실제로 바꾼 증강들. 화면에 무엇이 통했는지 알릴 때 쓴다 */
+export const foldIds = <H extends NumHook>(p: Player, hook: H, value: number, ctx: NumHooks[H]): AugId[] => {
+  let v = value;
+  return NUM[hook].flatMap(([id, f]) => {
+    if (!p.augs.includes(id)) return [];
+    const before = v;
+    v = f(v, ctx);
+    return v === before ? [] : [id];
+  });
+};
+
 /** 켜짐/꺼짐만 있는 효과 */
 const FLAGS = {
   noJail: 'escape',
@@ -97,13 +128,15 @@ const FLAGS = {
   transit: 'transit',
   plusone: 'plusone',
   buzz: 'buzz',
-  underdog: 'underdog',
   tollgate: 'tollgate',
   swap: 'swap',
   capital: 'capital',
   copycat: 'copycat',
   vip: 'vip',
   twice: 'timelord',
+  sturdy: 'sturdy',
+  charter: 'charter',
+  bonusFloor: 'bonusfloor',
 } as const satisfies Record<string, AugId>;
 export type Flag = keyof typeof FLAGS;
 export const flag = (p: Player, f: Flag): boolean => p.augs.includes(FLAGS[f]);
@@ -112,8 +145,17 @@ export const flagAug = (f: Flag): AugId => FLAGS[f];
 /** 은행이 돈을 주는 효과 */
 interface CashHooks {
   gain: null;
-  /** ctx = 내 도시가 있는 지역 수 */
-  passStart: number;
+  /** 내 도시가 있는 지역 수, 내 도시 수, 총자산 */
+  passStart: { regions: number; cities: number; worth: number };
+  /** 상대가 출발을 지남 */
+  otherPass: null;
+  roundStart: null;
+  /** 빈 땅을 삼 */
+  bought: null;
+  keyTile: null;
+  corner: null;
+  /** 통행료를 받음 */
+  tollGot: number;
   /** 갇힌 채 턴 시작 */
   jailTurn: null;
   news: null;
@@ -139,8 +181,16 @@ const CASH: { [H in CashHook]: readonly CashRow<CashHooks[H]>[] } = {
   gain: [['emergency', 'emergency', () => AUG.emergency]],
   passStart: [
     ['investor', 'interest', (p) => Math.min(AUG.interestMax, round(p.cash * AUG.interest))],
-    ['agency', 'agency', (_, n) => n * AUG.agencyCash],
+    ['agency', 'agency', (_, c) => c.regions * AUG.agencyCash],
+    ['souvenir', 'souvenir', (_, c) => c.cities * AUG.souvenirCash],
+    ['worldbank', 'worldbank', (_, c) => Math.min(AUG.bankMax, round(c.worth * AUG.bankRate))],
   ],
+  otherPass: [['greeter', 'greeter', () => AUG.greetCash]],
+  roundStart: [['savings', 'savings', () => AUG.savings]],
+  bought: [['housewarming', 'housewarming', () => AUG.buyCash]],
+  keyTile: [['scratch', 'scratch', () => AUG.scratchCash]],
+  corner: [['corner', 'corner', () => AUG.cornerCash]],
+  tollGot: [['tip', 'tip', (_, v) => round(v * AUG.tipRate)]],
   jailTurn: [['island', 'island', () => AUG.islandCash]],
   news: [['subscriber', 'subscriber', () => AUG.newsCash]],
   cardUsed: [['saboteur', 'saboteur', () => AUG.cardCash]],
@@ -149,6 +199,7 @@ const CASH: { [H in CashHook]: readonly CashRow<CashHooks[H]>[] } = {
     ['hunter', 'hunter', (_, c) => (!c.single && c.match >= 2 ? AUG.doubleHunter : 0)],
     ['longhaul', 'longhaul', (_, c) => (c.sum >= AUG.longMin ? AUG.longCash : 0)],
     ['shorthaul', 'shorthaul', (_, c) => (!c.single && c.sum <= AUG.shortMax ? AUG.shortCash : 0)],
+    ['lucky', 'lucky', (_, c) => (!c.single && c.sum === AUG.luckySum ? AUG.luckyCash : 0)],
   ],
   keyGain: [['meal', 'meal', (_, v) => round(v * AUG.mealBonus)]],
   stepped: [['attraction', 'attraction', () => AUG.attraction]],
@@ -171,6 +222,7 @@ export function cashHook<H extends CashHook>(
 /** 방해 카드를 주는 효과 */
 export const cardsOnGain = (id: AugId): number => (id === 'smuggler' ? AUG.smugglerCards : 0);
 export const cardsOnVictim = (p: Player): number => (p.augs.includes('revenge') ? 1 : 0);
+export const cardsOnPass = (p: Player): number => (p.augs.includes('courier') ? 1 : 0);
 export const passesOnGain = (id: AugId): number => (id === 'freepass' ? AUG.freePasses : 0);
 
 /** 시작 때는 아무도 땅이 없어 쓸 수 없는 증강 */

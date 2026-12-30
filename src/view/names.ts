@@ -28,6 +28,7 @@ class Atlas {
     const y = this.y;
     this.x += w + 6;
     this.row = Math.max(this.row, h);
+    if (y + h > SHEET) console.error('이름을 그릴 자리가 모자란다');
     return { x, y, c: { u0: x / SHEET, v0: 1 - y / SHEET, u1: (x + w) / SHEET, v1: 1 - (y + h) / SHEET, w, h } };
   }
   /** 세로쓰기 */
@@ -79,11 +80,17 @@ export class Names {
     const all = BOARD.map((t) => t.name).join('') + REGIONS.join('');
     try { await document.fonts.load(`60px 'Jua'`, all); } catch { /* 기본 글꼴로 그린다 */ }
     const a = new Atlas();
-    for (const t of BOARD) {
-      const c = t.kind === 'city' ? INK : '#7a4d17';
-      this.downs.push(a.down(t.name, c));
-      this.flats.push(a.across(t.name, c));
-    }
+    // 같은 이름은 한 번만 그리고, 높이가 비슷한 것끼리 모아 그려야 104칸이 한 장에 들어간다
+    const each = (draw: (name: string, color: string) => Cell): Cell[] => {
+      const done = new Map<string, Cell>();
+      return BOARD.map((t) => {
+        const c = done.get(t.name) ?? draw(t.name, t.kind === 'city' ? INK : '#7a4d17');
+        done.set(t.name, c);
+        return c;
+      });
+    };
+    this.flats = each((n, c) => a.across(n, c));
+    this.downs = each((n, c) => a.down(n, c));
     this.regions = REGIONS.map((r, i) => a.across(r, '#fffdf6', shade(REGION_COLORS[i])));
     const tex = new THREE.CanvasTexture(a.canvas);
     tex.colorSpace = THREE.SRGBColorSpace;
@@ -169,7 +176,8 @@ export class Names {
       const near = a0.vertical ? Math.sign(x) * d.x > 0.5 : Math.sign(z) * d.z > 0.5;
       const gap = near ? 0.95 : 0.3;
       const inX = a0.vertical ? Math.sign(x) * (IN_W / 2 - gap - len / 2) : x;
-      const inZ = a0.vertical ? z : Math.sign(z) * (IN_H / 2 - gap - len / 2);
+      // 옆변 끝 지역은 윗변·아랫변 이름과 겹치지 않게 가운데로 조금 당긴다
+      const inZ = a0.vertical ? Math.sign(z) * Math.min(Math.abs(z), IN_H / 2 - 2.4) : Math.sign(z) * (IN_H / 2 - gap - len / 2);
       quad(c, inX, 0.02, inZ, w, h);
     });
     const g = new THREE.BufferGeometry();

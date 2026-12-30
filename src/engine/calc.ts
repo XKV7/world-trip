@@ -1,5 +1,5 @@
 /** 상태를 바꾸지 않는 계산. 화면 미리보기와 AI도 이 함수들만 쓴다. */
-import { AUG, BAL, MODES } from '../data/balance';
+import { BAL, MODES } from '../data/balance';
 import { BOARD, CITIES, SIZE } from '../data/board';
 import { flag, fold, heldInRegion, round } from './hooks';
 import type { GameState, Player } from './types';
@@ -76,7 +76,7 @@ export function tollOf(s: GameState, tile: number, owner = s.owner[tile], lvl = 
   if (t.kind === 'transport') {
     let n = s.owner[tile] === owner ? 0 : 1;
     for (let i = 0; i < SIZE; i++) if (s.owner[i] === owner && BOARD[i].kind === 'transport') n++;
-    v = fold(p, 'transportToll', BAL.transportToll[n], null);
+    v = fold(p, 'transportToll', BAL.transportToll[n], BAL.transportToll[4]);
   } else {
     if (isDark(s, tile) || s.strike === t.region) return 0;
     v = round(t.price * BAL.toll[lvl]);
@@ -91,7 +91,7 @@ export function tollOf(s: GameState, tile: number, owner = s.owner[tile], lvl = 
 
 /** 내 땅에 도착했을 때 받는 관광 수입 */
 export const visitCash = (s: GameState, tile: number): number =>
-  Math.min(BAL.visitMax, round(tollOf(s, tile) * BAL.visitRate));
+  fold(s.players[s.owner[tile]], 'visitCash', Math.min(BAL.visitMax, round(tollOf(s, tile) * BAL.visitRate)), null);
 export function stampCount(p: Player): number {
   let n = 0;
   for (let b = p.stamps; b; b &= b - 1) n++;
@@ -105,13 +105,15 @@ export function isLast(s: GameState, seat: number): boolean {
 /** 꼴찌이고 앞선 사람이 있는가. 모두 똑같으면 아니다 */
 export const isBehind = (s: GameState, seat: number): boolean =>
   isLast(s, seat) && s.players.some((p, i) => p.alive && assets(s, i) > assets(s, seat));
+export const owedCtx = (s: GameState, seat: number): { last: () => boolean; inflation: number } =>
+  ({ last: () => isLast(s, seat), inflation: inflation(s.round) });
 /** 이 사람이 이 칸에서 실제로 낼 통행료 */
 export function tollFor(s: GameState, seat: number, tile: number): number {
   const v = tollOf(s, tile);
   const p = s.players[seat];
   if (v <= 0) return v;
   if (BOARD[tile].kind === 'transport' && flag(p, 'transit')) return 0;
-  return flag(p, 'underdog') && isLast(s, seat) ? round(v * (1 - AUG.underdogOff)) : v;
+  return fold(p, 'tollOwed', v, owedCtx(s, seat));
 }
 
 export const landCost = (p: Player, tile: number): number =>
@@ -120,7 +122,7 @@ export const landCost = (p: Player, tile: number): number =>
 /** from 단계에서 to 단계까지 올리는 비용 */
 export function buildCost(p: Player, tile: number, from: number, to: number): number {
   let c = 0;
-  for (let l = from + 1; l <= to; l++) c += round(fold(p, 'buildCost', BOARD[tile].price * BAL.build[l], null));
+  for (let l = from + 1; l <= to; l++) c += round(fold(p, 'buildCost', BOARD[tile].price * BAL.build[l], l));
   return c;
 }
 

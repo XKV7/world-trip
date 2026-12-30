@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { BOARD_BOX as BB, TILE_TOP } from './layout';
+import { BOARD_BOX as BB, OUT_H, OUT_W, TILE_TOP } from './layout';
 
 export type CamMode = 'full' | 'follow' | 'dice';
 export interface Insets { top: number; right: number; bottom: number; left: number }
@@ -64,8 +64,8 @@ export class CameraRig {
     const a = this.goal.az;
     this.user.x -= (dx * Math.cos(a) + dy * Math.sin(a)) * k;
     this.user.z -= (dy * Math.cos(a) - dx * Math.sin(a)) * k;
-    this.user.x = Math.max(-16, Math.min(16, this.user.x));
-    this.user.z = Math.max(-9, Math.min(9, this.user.z));
+    this.user.x = Math.max(-OUT_W / 2, Math.min(OUT_W / 2, this.user.x));
+    this.user.z = Math.max(-OUT_H / 2, Math.min(OUT_H / 2, this.user.z));
     this.solve();
   }
   zoom(f: number): void {

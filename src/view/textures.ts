@@ -151,6 +151,15 @@ export function drawPattern(g: G, seat: number, n: number): void {
     for (let y = 0; y < 3; y++) for (let x = 0; x < 3; x++) { g.beginPath(); g.arc(n * (0.2 + x * 0.3), n * (0.2 + y * 0.3), n * 0.085, 0, 7); g.fill(); }
   } else if (s.pattern === 'check') {
     for (let y = 0; y < 4; y++) for (let x = 0; x < 4; x++) if ((x + y) % 2) g.fillRect((x * n) / 4, (y * n) / 4, n / 4, n / 4);
+  } else if (s.pattern === 'ring') {
+    g.lineWidth = n * 0.075;
+    for (let y = 0; y < 2; y++) for (let x = 0; x < 2; x++) { g.beginPath(); g.arc(n * (0.27 + x * 0.46), n * (0.27 + y * 0.46), n * 0.14, 0, 7); g.stroke(); }
+  } else if (s.pattern === 'cross') {
+    g.lineWidth = n * 0.09;
+    for (let y = 0; y < 2; y++) for (let x = 0; x < 2; x++) {
+      const cx = n * (0.27 + x * 0.46), cy = n * (0.27 + y * 0.46), r = n * 0.12;
+      g.beginPath(); g.moveTo(cx - r, cy - r); g.lineTo(cx + r, cy + r); g.moveTo(cx + r, cy - r); g.lineTo(cx - r, cy + r); g.stroke();
+    }
   } else {
     g.lineWidth = n * 0.09;
     for (let y = 0; y < 3; y++) {

@@ -2,16 +2,19 @@ import { expect, test } from '@playwright/test';
 import { T, aug, mk, own } from '../tests/helpers';
 import { step, untilResult, watch } from './play';
 
-test('한 기기에서 30라운드 한 판을 버튼만 눌러 끝까지 한다', async ({ page }) => {
+test('여섯 자리로 30라운드 한 판을 버튼만 눌러 끝까지 한다', async ({ page }) => {
   const errors = watch(page);
   await page.goto('/?q=low&speed=100&debug');
   await page.getByRole('button', { name: /^한 기기에서 하기/ }).click();
+  for (let i = 0; i < 2; i++) await page.getByRole('button', { name: '자리 추가' }).click();
+  await expect(page.locator('.lobby .seat')).toHaveCount(6);
+  await expect(page.getByRole('button', { name: '자리 추가' })).toHaveCount(0);
   await page.getByRole('button', { name: '30라운드' }).click();
   await page.getByRole('button', { name: '시작', exact: true }).click();
   const moves = await untilResult(page, 200_000);
   expect(moves).toBeGreaterThan(10);
   await expect(page.locator('.result h2')).toContainText('우승');
-  await expect(page.locator('.result .ranks li')).toHaveCount(4);
+  await expect(page.locator('.result .ranks li')).toHaveCount(6);
   await page.getByRole('button', { name: '같은 멤버로 다시' }).click();
   await expect(page.locator('.result')).toHaveCount(0);
   expect(errors).toEqual([]);
@@ -36,6 +39,18 @@ test('도중에 새로고침해도 이어하기로 같은 상태가 나온다', 
   await expect(page.locator('.players')).toContainText('지민');
   await page.locator('.dock button, .overlay:not([hidden]) button').first().waitFor({ timeout: 30_000 });
   expect(await read()).toBe(before);
+  expect(errors).toEqual([]);
+});
+
+test('칸 수가 다른 옛 보드의 저장은 이어하기에 나오지 않는다', async ({ page }) => {
+  const errors = watch(page);
+  const state = mk(2);
+  state.owner.length = state.lvl.length = 84;
+  const seats = ['하나', '두리'].map((name) => ({ name, look: [0, 0, 0, 0, 0], ai: null, online: true, standIn: false }));
+  await page.addInitScript((v) => localStorage.setItem('world-trip.save.v1', v), JSON.stringify({ seats, state }));
+  await page.goto('/?q=low&debug&draw=2');
+  await expect(page.getByRole('button', { name: /^한 기기에서 하기/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^이어하기/ })).toHaveCount(0);
   expect(errors).toEqual([]);
 });
 

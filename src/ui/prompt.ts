@@ -1,7 +1,7 @@
 /** 선택 창. 규칙 판단은 하지 않고 legalActions가 준 것만 보여준다. */
 import { AUG_BY_ID, TIER_NAMES } from '../data/augments';
 import { AUG, BAL } from '../data/balance';
-import { BOARD, REGIONS } from '../data/board';
+import { BOARD, REGIONS, SIZE } from '../data/board';
 import { DISRUPTS, NEWS, type DisruptId } from '../data/disrupts';
 import { KEY_BY_ID } from '../data/keys';
 import { KEY_NAME } from '../data/names';
@@ -73,7 +73,7 @@ export class Prompt {
     const p = s.players[seat];
     switch (t.k) {
       case 'askTurn': this.turn(); return;
-      case 'askSpace': this.tiles('우주여행: 어디로 갈까?', legalActions(s).map((a) => (a as Of<'go'>).tile), (tile) => this.act({ t: 'go', tile }), null, '여기로 출발'); return;
+      case 'askSpace': this.tiles('어디로 날아갈까?', legalActions(s).map((a) => (a as Of<'go'>).tile), (tile) => this.act({ t: 'go', tile }), null, '여기로 출발'); return;
       case 'dice': this.dice(t); return;
       case 'askAug': this.augments(t.choices, t.rerolled, { setup: '시작 증강', pass: '출발 통과 증강', lab: '증강 연구소', copy: '복제할 증강' }[t.why], seat); return;
       case 'askBuy': {
@@ -290,7 +290,7 @@ export class Prompt {
   private dice(t: Extract<GameState['stack'][number], { k: 'dice' }>): void {
     const s = this.s;
     const sum = t.dice.reduce((a, b) => a + b, 0) + (t.run ? 3 : 0);
-    const at = (steps: number): string => BOARD[(s.players[s.cur].pos + steps) % 84].name;
+    const at = (steps: number): string => BOARD[(s.players[s.cur].pos + steps) % SIZE].name;
     const jailed = t.wasJailed && s.players[s.cur].jailed;
     if (t.phase === 0) {
       this.ticket(`합 ${sum}`, jailed ? '무인도 탈출 시도' : `그대로 가면 ${at(sum)}`, [

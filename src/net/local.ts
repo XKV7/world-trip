@@ -1,4 +1,5 @@
 import type { ModeId } from '../data/balance';
+import { SIZE } from '../data/board';
 import { fixLook } from '../data/looks';
 import { upgrade } from '../engine/calc';
 import { apply, newGame } from '../engine/engine';
@@ -23,10 +24,11 @@ export class LocalSession implements Session {
   static start(seats: Seat[], mode: ModeId, seed = (Math.random() * 2 ** 32) | 0): LocalSession {
     return new LocalSession(seats, newGame({ players: seats.length, mode, seed }));
   }
+  /** 이어할 판. 칸 수가 다른 옛 보드의 저장은 쓸 수 없어 없는 것으로 본다 */
   static saved(): LocalSave | null {
     try {
       const s = JSON.parse(localStorage.getItem(KEY) ?? 'null') as LocalSave | null;
-      if (!s || s.state?.v !== 1 || s.state.over || s.seats?.length !== s.state.players.length) return null;
+      if (!s || s.state?.v !== 1 || s.state.over || s.state.owner?.length !== SIZE || s.seats?.length !== s.state.players.length) return null;
       upgrade(s.state);
       s.seats.forEach((x, i) => { x.look = fixLook(x.look, i); });
       return s;

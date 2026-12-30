@@ -28,7 +28,7 @@ function chart(data: number[][], names: string[]): SVGElement {
   }
   const every = Math.max(1, Math.ceil(data.length / 6));
   for (let i = 0; i < data.length; i += every) root.append(svg('text', { x: x(i), y: H - 8, 'text-anchor': 'middle' }, `${i + 1}`));
-  const dash = ['', '7 4', '2 4', '10 3 2 3'];
+  const dash = ['', '7 4', '2 4', '10 3 2 3', '14 5', '5 3 5 9'];
   const ends = names.map((n, s) => ({ n, s, y: y(data[data.length - 1]?.[s] ?? 0) })).sort((a, b) => a.y - b.y);
   for (let i = 1; i < ends.length; i++) ends[i].y = Math.max(ends[i].y, ends[i - 1].y + 16);
   const over = ends.length ? ends[ends.length - 1].y - (H - B) : 0;

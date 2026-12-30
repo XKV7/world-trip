@@ -35,11 +35,11 @@ beforeEach(() => env.clearDatabase());
 afterAll(() => env.cleanup());
 
 describe('방 만들기와 자리', () => {
-  it('만들고, 최대 4명까지 앉고, 다섯 번째는 거부한다', async () => {
+  it('만들고, 최대 6명까지 앉고, 일곱 번째는 거부한다', async () => {
     await assertSucceeds(create('host'));
-    for (const [i, u] of ['kim', 'lee', 'park'].entries()) await assertSucceeds(set(at(u, `/players/s${i + 1}`), seat(u)));
-    await assertFails(set(at('choi', '/players/s4'), seat('choi')));
-    for (let i = 0; i < 4; i++) await assertFails(set(at('choi', `/players/s${i}`), seat('choi')));
+    for (const [i, u] of ['kim', 'lee', 'park', 'jung', 'kang'].entries()) await assertSucceeds(set(at(u, `/players/s${i + 1}`), seat(u)));
+    await assertFails(set(at('choi', '/players/s6'), seat('choi')));
+    for (let i = 0; i < 6; i++) await assertFails(set(at('choi', `/players/s${i}`), seat('choi')));
   });
   it('이미 있는 방을 덮어쓸 수 없고, 없는 방에 앉을 수 없다', async () => {
     await create('host');
@@ -50,6 +50,10 @@ describe('방 만들기와 자리', () => {
     await create('host');
     await assertFails(set(at('host', '/players/s1'), seat('host')));
     await assertFails(set(at('kim', '/players/s1'), seat('lee')));
+    // 뒤쪽 자리에 앉은 사람도 앞자리를 또 차지할 수 없다
+    await assertSucceeds(set(at('kim', '/players/s5'), seat('kim')));
+    await assertFails(set(at('kim', '/players/s1'), seat('kim')));
+    await assertFails(set(at('host', '/players/s4'), seat('host')));
   });
   it('방장은 AI를 넣고 빼고, 참가자를 내보낼 수 있다. 참가자는 못 한다', async () => {
     await create('host');
@@ -98,6 +102,15 @@ describe('게임 상태', () => {
   it('자기 차례에 version을 1 올려 쓴다', async () => {
     await playing('s1');
     await assertSucceeds(update(at('kim'), step(6, 'kim')));
+  });
+  it('여섯 명이면 마지막 자리도 자기 차례에 쓰고 말한다', async () => {
+    const order = 's0,s1,s2,s3,s4,s5';
+    await playing('s5', { 'players/s3': seat('lee'), 'players/s4': seat('park'), 'players/s5': seat('jung'), 'state/order': order });
+    for (const u of ['park', 'jung']) await assertSucceeds(get(at(u)));
+    await assertFails(update(at('park'), step(6, 'park', { order })));
+    await assertSucceeds(update(at('jung'), step(6, 'jung', { order, actor: 's4' })));
+    await assertFails(update(at('park'), step(7, 'park', { order, actor: 's6' })));
+    await assertSucceeds(update(at('jung'), { [`chat/${'-'.padEnd(20, 'x')}`]: { seat: 's5', name: 'jung', text: '안녕', at: now }, 'said/s5': now }));
   });
   it('남의 차례에는 못 쓴다 (방장도, 접속 중인 사람 대신은 안 된다)', async () => {
     await playing('s0');
@@ -242,9 +255,9 @@ describe('열린 방 목록', () => {
   it('방장만 열린 대기실을 사실대로 올릴 수 있다', async () => {
     await lobby();
     await assertFails(set(entry('kim'), line));
-    for (const o of [{ name: '가짜' }, { n: 5 }, { n: 0 }, { mode: 'r15' }, { at: made + 1 }, { extra: 1 }]) await assertFails(set(entry('host'), { ...line, ...o }));
+    for (const o of [{ name: '가짜' }, { n: 7 }, { n: 0 }, { mode: 'r15' }, { at: made + 1 }, { extra: 1 }]) await assertFails(set(entry('host'), { ...line, ...o }));
     await assertSucceeds(set(entry('host'), line));
-    await assertSucceeds(set(entry('host'), { ...line, n: 3 }));
+    for (const n of [3, 6]) await assertSucceeds(set(entry('host'), { ...line, n }));
   });
   it('잠긴 방, 시작한 방, 만료된 방, 없는 방은 올릴 수 없다', async () => {
     await lobby({ 'meta/open': null });

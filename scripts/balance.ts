@@ -9,6 +9,8 @@ import { playGame } from './sim';
 interface Job { players: number; mode: ModeId; from: number; to: number }
 interface Out { players: number; mode: ModeId; n: number; rounds: number[]; broke: number; seat: number[]; aug: Record<string, [number, number]> }
 
+const COUNTS = [2, 3, 4, 5, 6];
+
 function work(j: Job): Out {
   const o: Out = { players: j.players, mode: j.mode, n: 0, rounds: [], broke: 0, seat: new Array<number>(j.players).fill(0), aug: {} };
   for (let g = j.from; g < j.to; g++) {
@@ -35,7 +37,7 @@ if (process.send) {
   const n = Number(process.argv[2] ?? 4000);
   const w = Math.max(1, cpus().length);
   const jobs: Job[] = [];
-  for (const mode of ['r30', 'last'] as const) for (const players of [2, 3, 4]) {
+  for (const mode of ['r30', 'last'] as const) for (const players of COUNTS) {
     const total = mode === 'last' ? n / 2 : n;
     for (let i = 0; i < total; i += 250) jobs.push({ players, mode, from: i, to: Math.min(total, i + 250) });
   }
@@ -49,7 +51,7 @@ if (process.send) {
   const med = (a: number[]): number => a.sort((x, y) => x - y)[a.length >> 1];
   for (const mode of ['r30', 'last'] as const) {
     console.log(mode === 'r30' ? '\n■ 60라운드 모드' : '\n■ 파산할 때까지 (최대 100라운드)');
-    for (const p of [2, 3, 4]) {
+    for (const p of COUNTS) {
       const os = outs.filter((o) => o.players === p && o.mode === mode);
       const t = os.reduce((a, o) => a + o.n, 0);
       const broke = os.reduce((a, o) => a + o.broke, 0) / t;

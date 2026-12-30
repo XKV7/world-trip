@@ -1,8 +1,8 @@
-/** 보드 좌표. x 오른쪽, z 화면 아래쪽. 트레이는 27×13, 칸은 바깥으로 1.5 깊이 */
-import { SIZE } from '../data/board';
+/** 보드 좌표. x 오른쪽, z 화면 아래쪽. 트레이는 34×16, 칸은 바깥으로 1.5 깊이 */
+import { FUND, JAIL, SIZE, SPACE } from '../data/board';
 
-export const IN_W = 27;
-export const IN_H = 13;
+export const IN_W = JAIL - 1;
+export const IN_H = FUND - JAIL - 1;
 export const DEPTH = 1.5;
 export const OUT_W = IN_W + DEPTH * 2;
 export const OUT_H = IN_H + DEPTH * 2;
@@ -32,13 +32,13 @@ const OZ = HZ + DEPTH / 2;
 function place(i: number): Place {
   const corner = (x: number, z: number): Place => ({ x, z, corner: true, vertical: false, bx: 0, bz: -1 });
   if (i === 0) return corner(-OX, -OZ);
-  if (i === 28) return corner(OX, -OZ);
-  if (i === 42) return corner(OX, OZ);
-  if (i === 70) return corner(-OX, OZ);
-  if (i < 28) return { x: -HX + i - 0.5, z: -OZ, corner: false, vertical: false, bx: 0, bz: -1 };
-  if (i < 42) return { x: OX, z: -HZ + (i - 28) - 0.5, corner: false, vertical: true, bx: 1, bz: 0 };
-  if (i < 70) return { x: HX - (i - 42) + 0.5, z: OZ, corner: false, vertical: false, bx: 0, bz: -1 };
-  return { x: -OX, z: HZ - (i - 70) + 0.5, corner: false, vertical: true, bx: -1, bz: 0 };
+  if (i === JAIL) return corner(OX, -OZ);
+  if (i === FUND) return corner(OX, OZ);
+  if (i === SPACE) return corner(-OX, OZ);
+  if (i < JAIL) return { x: -HX + i - 0.5, z: -OZ, corner: false, vertical: false, bx: 0, bz: -1 };
+  if (i < FUND) return { x: OX, z: -HZ + (i - JAIL) - 0.5, corner: false, vertical: true, bx: 1, bz: 0 };
+  if (i < SPACE) return { x: HX - (i - FUND) + 0.5, z: OZ, corner: false, vertical: false, bx: 0, bz: -1 };
+  return { x: -OX, z: HZ - (i - SPACE) + 0.5, corner: false, vertical: true, bx: -1, bz: 0 };
 }
 
 export const PLACES: readonly Place[] = Array.from({ length: SIZE }, (_, i) => place(i));
@@ -48,7 +48,12 @@ export function standAt(tile: number, slot: number, of: number): { x: number; z:
   const p = PLACES[tile];
   let x = p.x - p.bx * 0.36;
   let z = p.z - p.bz * 0.36;
-  if (of > 1) {
+  if (of > 3) {
+    // 넷부터는 두 줄로 선다
+    const o = (Math.floor(slot / 2) - (Math.ceil(of / 2) - 1) / 2) * (p.corner ? 0.46 : 0.33);
+    const q = (slot % 2 ? 0.5 : -0.5) * (p.corner ? 0.56 : 0.46);
+    if (p.vertical) { z += o; x += q; } else { x += o; z += q; }
+  } else if (of > 1) {
     const o = (slot - (of - 1) / 2) * Math.min(0.42, 0.9 / of);
     if (p.vertical) { z += o; x += (slot % 2 ? 0.14 : -0.14); } else { x += o; z += (slot % 2 ? 0.14 : -0.14); }
   }
@@ -57,8 +62,8 @@ export function standAt(tile: number, slot: number, of: number): { x: number; z:
 
 /** 말이 바라볼 방향(Y 회전). 앞으로 가는 방향 */
 export function heading(tile: number): number {
-  if (tile < 28) return Math.PI / 2;
-  if (tile < 42) return 0;
-  if (tile < 70) return -Math.PI / 2;
+  if (tile < JAIL) return Math.PI / 2;
+  if (tile < FUND) return 0;
+  if (tile < SPACE) return -Math.PI / 2;
   return Math.PI;
 }

@@ -1,4 +1,4 @@
-/** 온라인 방: 만들기, 코드나 링크로 들어가기, 대기실 (최대 4명) */
+/** 온라인 방: 만들기, 코드나 링크로 들어가기, 대기실 (최대 6명) */
 import { MODES } from '../data/balance';
 import { fixLook, type Look, randomLook } from '../data/looks';
 import { cleanCode } from '../net/config';
@@ -99,8 +99,8 @@ export class Online {
         if (gone) return;
         if (!rooms.length) { say('지금은 열린 방이 없다. 아래에서 만들 수 있다.'); return; }
         list.replaceChildren(...rooms.map((r) => btn([
-          h('b', {}, `${r.name}의 방`), h('span', { class: 'fine' }, MODES[r.mode].name), h('span', { class: 'count' }, `${r.n}/4`), h('span', { class: 'go' }, r.n < 4 ? '들어가기' : '꽉 참'),
-        ], () => enter(r.code), 'room', { disabled: r.n >= 4 })));
+          h('b', {}, `${r.name}의 방`), h('span', { class: 'fine' }, MODES[r.mode].name), h('span', { class: 'count' }, `${r.n}/${SEAT_KEYS.length}`), h('span', { class: 'go' }, r.n < SEAT_KEYS.length ? '들어가기' : '꽉 참'),
+        ], () => enter(r.code), 'room', { disabled: r.n >= SEAT_KEYS.length })));
       }, no).then((f) => { if (gone) f(); else off = f; }, no);
     })).catch((e: unknown) => {
       if (!gone) say(/permission/i.test(String(e)) ? '열린 방 목록을 볼 수 없다. Firebase 보안 규칙을 새것으로 게시했는지 확인한다.' : why(e));

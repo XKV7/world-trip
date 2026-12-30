@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { AUG, BAL } from '../src/data/balance';
-import { FUND, JAIL, REGION_TILES, SPACE } from '../src/data/board';
+import { FUND, JAIL, REGION_TILES, SIZE, SPACE } from '../src/data/board';
 import { DISRUPT_IDS } from '../src/data/disrupts';
 import { KEYS } from '../src/data/keys';
-import { assets, down, inflation, isDark, maxLevel, rank, stampCount, tollOf } from '../src/engine/calc';
+import { assets, down, inflation, isDark, maxLevel, rank, sellGain, stampCount, tollOf, valueAt } from '../src/engine/calc';
 import { apply, legalActions, matchOf, newGame } from '../src/engine/engine';
 import { round } from '../src/engine/hooks';
 import type { GameState } from '../src/engine/types';
-import { aug, mk, own, play, S1, S2, S3, T } from './helpers';
+import { aug, mk, own, play, region, S1, S2, S3, T } from './helpers';
 
 const testedKeys = new Set<string>();
 const key = (ids: string[], name: string, f: () => void): void => { ids.forEach((i) => testedKeys.add(i)); it(name, f); };
@@ -127,7 +127,7 @@ describe('열쇠', () => {
       expect(g.got('salary')).toBe(0);
     }
     const late = mk(); late.deck = ['goCruise'];
-    expect(play(late).land(39).got('salary')).toBe(BAL.salary);
+    expect(play(late).land(T('크루즈') + 2).got('salary')).toBe(BAL.salary);
   });
   key(['back2', 'back3'], '뒤로 이동', () => {
     expect(at('back2').p[0].pos).toBe(8);
@@ -182,7 +182,7 @@ describe('열쇠', () => {
     const s = mk(); own(s, 0, '하노이'); own(s, 0, '파리', 3); own(s, 0, '서울');
     const g = at('halfSale', s);
     expect(g.s.owner[T('파리')]).toBe(-1);
-    expect(g.p[0].cash).toBe(1000 + Math.floor((66 + 33 + 53 + 79) / 2));
+    expect(g.p[0].cash).toBe(1000 + Math.floor(valueAt(T('파리'), 3) / 2));
     expect(at('halfSale').has('notice')[0].code).toBe('noCityToSell');
   });
   key(['escape1', 'escape2'], '무인도 탈출권 보관과 사용', () => {
@@ -238,7 +238,7 @@ describe('방해', () => {
     const tiles = legalActions(s).flatMap((a) => (a.t === 'card' ? [a.tile] : []));
     expect(tiles).not.toContain(0);
     expect(tiles).not.toContain(5);
-    expect(tiles).toHaveLength(82 * 2);
+    expect(tiles).toHaveLength((SIZE - 2) * 2);
   });
   trap('blackout', '정전: 2라운드 동안 통행료 0', () => {
     const s = mk(); const t = own(s, 1, '서울', 3);
@@ -298,7 +298,7 @@ describe('세계 뉴스', () => {
   };
   it('축제 2배와 파업 0배', () => {
     const f = news('festival', (s) => { own(s, 0, '서울', 1); });
-    expect(f.s.festival).toBe(17);
+    expect(f.s.festival).toBe(region('서울'));
     expect(tollOf(f.s, T('서울'))).toBe(2 * S1);
     const k = news('strike', (s) => { own(s, 0, '서울', 1); });
     expect(tollOf(k.s, T('서울'))).toBe(0);
@@ -436,7 +436,7 @@ describe('돈 버는 방법', () => {
     const s = mk(); own(s, 0, '서울', 1); own(s, 0, '크루즈');
     expect(play(s).land(T('서울')).got('visit', 0)).toBe(Math.round(S1 * BAL.visitRate));
     expect(play(s).land(T('크루즈')).got('visit', 0)).toBe(1);
-    s.strike = 17;
+    s.strike = region('서울');
     expect(play(s).land(T('서울')).got('visit', 0)).toBe(0);
   });
   it('같은 눈 2개 5만, 3개 20만', () => {
@@ -446,8 +446,8 @@ describe('돈 버는 방법', () => {
     const s = mk(); own(s, 0, '도쿄'); own(s, 0, '상하이');
     const g = play(s).land(T('서울')).do({ t: 'buy', lvl: 0 });
     expect(g.got('mono', 0)).toBe(BAL.monoCash);
-    expect(g.s.feted).toEqual([17]);
-    s.feted = [17];
+    expect(g.s.feted).toEqual([region('서울')]);
+    s.feted = [region('서울')];
     expect(play(s).land(T('서울')).do({ t: 'buy', lvl: 0 }).got('mono')).toBe(0);
   });
   it('여권 도장: 처음 온 지역마다 10만, 6개째에 50만 더', () => {
@@ -468,7 +468,7 @@ describe('돈 버는 방법', () => {
     const s = mk(2, 3000); own(s, 1, '서울', 3); own(s, 1, '하노이', 3);
     expect(play(s).land(T('서울')).got('comfort', 0)).toBe(Math.round(S3 * BAL.comfortRate));
     expect(play(s).land(T('하노이')).got('comfort')).toBe(0);
-    own(s, 1, '서울', 4); s.festival = 17; s.round = 30;
+    own(s, 1, '서울', 4); s.festival = region('서울'); s.round = 30;
     expect(play(s).land(T('서울')).got('comfort', 0)).toBe(BAL.comfortMax);
   });
   it('복지기금은 라운드마다 쌓인다', () => {
@@ -499,6 +499,9 @@ describe('차례', () => {
 });
 
 describe('빚과 파산', () => {
+  /** 0번 자리가 그 단계의 도시를 끝까지 팔아 받는 돈 */
+  const sold = (s: GameState, name: string, lvl: number): number =>
+    Array.from({ length: lvl + 1 }, (_, l) => sellGain(s.players[0], T(name), l)).reduce((a, b) => a + b, 0);
   it('현금이 모자랄 때만 매각을 고르고, 낼 수 있으면 멈춘다', () => {
     const s = mk(2, 20); own(s, 1, '서울', 2); own(s, 0, '파리', 3); own(s, 0, '하노이');
     const g = play(s);
@@ -507,9 +510,9 @@ describe('빚과 파산', () => {
     expect(g.k).toBe('debt');
     expect(g.legal()).toEqual([{ t: 'sell', tile: T('하노이') }, { t: 'sell', tile: T('파리') }]);
     g.do({ t: 'sell', tile: T('파리') }).do({ t: 'sell', tile: T('파리') });
-    expect(g.k).toBe('debt'); // 20+39+26 = 85 < 116
+    expect(g.k).toBe('debt'); // 호텔과 빌딩만 팔아서는 모자란다
     g.do({ t: 'sell', tile: T('파리') }).do({ t: 'sell', tile: T('파리') });
-    expect(g.p[0].cash).toBe(20 + 39 + 26 + 16 + 33 - S2 + 12); // 위로금 10%
+    expect(g.p[0].cash).toBe(20 + sold(s, '파리', 3) - S2 + 12); // 위로금 10%
   });
   it('파산: 전 재산은 채권자에게, 땅은 빈 땅, 장치는 사라짐', () => {
     const s = mk(3, 10); own(s, 1, '서울', 3); const m = own(s, 0, '파리', 2);
@@ -517,7 +520,7 @@ describe('빚과 파산', () => {
     s.players[0].held = ['escape1']; s.deck = s.deck.filter((c) => c !== 'escape1');
     const g = play(s).land(T('서울'));
     expect(g.p[0]).toMatchObject({ alive: false, cash: 0 });
-    expect(g.p[1].cash).toBe(10 + 10 + 33 + 16 + 26);
+    expect(g.p[1].cash).toBe(10 + 10 + sold(s, '파리', 2));
     expect([g.s.owner[m], g.s.lvl[m]]).toEqual([-1, 0]);
     expect(Object.keys(g.s.dev)).toEqual(['51']);
     expect(g.s.used).toContain('escape1');

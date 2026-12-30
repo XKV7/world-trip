@@ -124,9 +124,12 @@ export class GameScreen {
     // 선택 창이 커지면 그만큼 보드를 위로 밀어 가리지 않게 한다
     const dock = this.hud.dock.firstElementChild?.getBoundingClientRect().height ?? 0;
     const room = Math.min(hgt * 0.4, dock + 22);
+    // 다섯 명부터는 이름표가 여러 줄이라 실제 높이를 잰다
+    const many = this.session.seats.length > 4;
+    const tags = many ? this.hud.root.querySelector('.players')!.getBoundingClientRect().bottom : 0;
     const i: Insets = phone
-      ? { top: 118, bottom: Math.min(300, hgt * 0.34), left: 6, right: 6 }
-      : { top: hgt < 800 ? 70 : 82, bottom: Math.max(hgt < 800 ? 118 : 150, room), left: 10, right: 10 };
+      ? { top: many ? 146 : 118, bottom: Math.min(300, hgt * 0.34), left: 6, right: 6 }
+      : { top: Math.max(hgt < 800 ? 70 : 82, tags + 14), bottom: Math.max(hgt < 800 ? 118 : 150, room), left: 10, right: 10 };
     // 결과 창이 떠 있으면 남은 자리 가운데에 우승한 말이 오게 한다
     const end = this.root.querySelector('.result .panel')?.getBoundingClientRect();
     if (end && phone) Object.assign(i, { top: 60, bottom: hgt - end.top });

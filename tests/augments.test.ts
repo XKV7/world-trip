@@ -1,11 +1,13 @@
 import { afterAll, describe, expect, it as vit } from 'vitest';
 import { AUG_BY_ID, AUGMENTS, type AugId } from '../src/data/augments';
 import { AUG, BAL } from '../src/data/balance';
-import { BOARD, REGION_TILES, SPACE } from '../src/data/board';
-import { buildCost, clone, hasMonopoly, landCost, sellGain, takeoverCost, tollOf, upgrade } from '../src/engine/calc';
-import { cardTargets, newGame } from '../src/engine/engine';
+import { BOARD, FUND, JAIL, REGION_TILES, SPACE } from '../src/data/board';
+import { buildCost, clone, hasMonopoly, inflation, landCost, sellGain, takeoverCost, tollFor, tollOf, upgrade, visitCash } from '../src/engine/calc';
+import { cardTargets, applyFast, newGame } from '../src/engine/engine';
+import { decide } from '../src/ai/policy';
+import { seeded } from '../src/ai/rand';
 import type { GameState, Task } from '../src/engine/types';
-import { aug, mk, own, play, Play, S0, S1, S3, S4, T } from './helpers';
+import { aug, mk, own, play, Play, region, S0, S1, S2, S3, S4, T } from './helpers';
 
 const tested = new Set<AugId>();
 const it = (id: AugId, f: () => void): void => { tested.add(id); vit(`${AUG_BY_ID[id].name}`, f); };
@@ -87,7 +89,7 @@ describe('증강 실버', () => {
   it('raiser', () => {
     const s = withAug('raiser');
     s.fund = 40; s.bank -= 40;
-    const g = play(s).land(42);
+    const g = play(s).land(FUND);
     expect(g.p[0].cash).toBe(1060);
     expect(g.s.fund).toBe(0);
   });
@@ -237,7 +239,7 @@ describe('증강 프리즘', () => {
     const s = withAug('earlymono');
     own(s, 0, '서울', 1); own(s, 0, '도쿄');
     expect(tollOf(s, T('서울'))).toBe(2 * S1);
-    expect(hasMonopoly(s, 17, 0)).toBe(true);
+    expect(hasMonopoly(s, region('서울'), 0)).toBe(true);
   });
   it('landmark', () => {
     const s = withAug('landmark');
@@ -555,6 +557,211 @@ describe('증강 추가분', () => {
       const c = (play(s).land(15).s.stack.at(-1) as Extract<Task, { k: 'askAug' }>).choices;
       expect(c.every((a) => AUG_BY_ID[a].tier > 0)).toBe(true);
     }
+  });
+});
+
+describe('새 증강 24종', () => {
+  it('souvenir', () => {
+    const s = withAug('souvenir');
+    own(s, 0, '서울'); own(s, 0, '파리'); own(s, 0, '크루즈');
+    expect(play(s).land(1).got('souvenir', 0)).toBe(2 * AUG.souvenirCash);
+  });
+  it('stampfan', () => {
+    const s = withAug('stampfan');
+    s.players[0].stamps = (1 << (BAL.stampSet - 1)) - 1;
+    const g = play(s).land(T('서울'));
+    expect(g.got('stamp')).toBe(BAL.stampCash * AUG.stampMult);
+    expect(g.got('stampSet')).toBe(BAL.stampSetCash * AUG.stampMult);
+  });
+  it('grouptour', () => {
+    const s = withAug('grouptour');
+    own(s, 0, '서울', 1);
+    const plain = mk();
+    own(plain, 0, '서울', 1);
+    expect(visitCash(s, T('서울'))).toBe(visitCash(plain, T('서울')) * AUG.visitMult);
+    expect(play(s).land(T('서울')).got('visit')).toBe(visitCash(s, T('서울')));
+  });
+  it('housewarming', () => {
+    const g = play(withAug('housewarming')).land(T('서울'));
+    expect(g.got('housewarming')).toBe(0);
+    expect(g.do({ t: 'buy', lvl: 0 }).got('housewarming', 0)).toBe(AUG.buyCash);
+  });
+  it('ribbon', () => {
+    expect(play(withAug('ribbon', 2, 5000)).land(T('서울')).do({ t: 'buy', lvl: 3 }).got('open')).toBe(BAL.openCash * AUG.openMult);
+  });
+  it('lucky', () => {
+    expect(play(withAug('lucky')).land(20, [2, 3, 5]).got('lucky', 0)).toBe(AUG.luckyCash);
+    expect(play(withAug('lucky')).land(20, [1, 3, 5]).got('lucky', 0)).toBe(0);
+  });
+  it('coupon', () => {
+    const s = withAug('coupon');
+    own(s, 1, '서울', 1);
+    const g = play(s).land(T('서울'));
+    expect(g.got('toll')).toBe(S1 - AUG.couponOff);
+    expect(g.has('augUse').map((e) => e.id)).toEqual(['coupon']);
+  });
+  it('scratch', () => { expect(play(withAug('scratch')).key('peace').got('scratch', 0)).toBe(AUG.scratchCash); });
+  it('savings', () => {
+    const s = withAug('savings');
+    s.cur = 1;
+    s.stack = [{ k: 'endTurn' }, { k: 'askTurn' }];
+    expect(play(s).land(20).got('savings', 0)).toBe(AUG.savings);
+  });
+  it('sturdy', () => {
+    const s = withAug('sturdy');
+    own(s, 0, '서울', 2); own(s, 1, '도쿄', 2);
+    s.cur = 1;
+    expect(cardTargets(s, 'typhoon')).toEqual([]);
+    expect(cardTargets(s, 'blackout')).toHaveLength(1);
+    s.stack = [{ k: 'endTurn' }, { k: 'askNews', seat: 1, cands: [{ id: 'quake', region: region('서울') }] }];
+    const g = play(s).do({ t: 'news', i: 0 });
+    expect([g.s.lvl[T('서울')], g.s.lvl[T('도쿄')]]).toEqual([2, 1]);
+  });
+  it('suburb', () => {
+    const g = play(withAug('suburb')).land(T('서울')).do({ t: 'buy', lvl: 1 });
+    expect([g.s.lvl[T('서울')], g.p[0].cash]).toEqual([1, 920]);
+    const s = withAug('suburb');
+    const all = mk().players[0];
+    expect(buildCost(s.players[0], T('서울'), 0, 3)).toBe(buildCost(all, T('서울'), 1, 3));
+  });
+  it('skyline', () => {
+    const s = withAug('skyline');
+    own(s, 0, '서울', 3);
+    expect(tollOf(s, T('서울'))).toBe(Math.round(S3 * AUG.skylineMult));
+    s.lvl[T('서울')] = 2;
+    expect(tollOf(s, T('서울'))).toBe(S2);
+  });
+  it('hub', () => {
+    const s = withAug('hub');
+    own(s, 0, '서울', 1); own(s, 0, '크루즈'); own(s, 0, '고속열차');
+    expect(tollOf(s, T('서울'))).toBe(Math.round(S1 * (1 + 2 * AUG.hubStep)));
+  });
+  it('corner', () => {
+    // 출발에서는 통과 증강을 고른 뒤에 받는다
+    expect(play(withAug('corner')).land(0).do({ t: 'aug', i: 0 }).got('corner', 0)).toBe(AUG.cornerCash);
+    for (const t of [JAIL, FUND, SPACE]) expect(play(withAug('corner')).land(t).got('corner', 0)).toBe(AUG.cornerCash);
+    expect(play(withAug('corner')).land(10).got('corner', 0)).toBe(0);
+  });
+  it('courier', () => { expect(play(withAug('courier')).land(1).p[0].cards).toHaveLength(1); });
+  it('tip', () => {
+    const s = withAug('tip');
+    own(s, 0, '서울', 1);
+    s.cur = 1;
+    expect(play(s).land(T('서울')).got('tip', 0)).toBe(Math.round(S1 * AUG.tipRate));
+  });
+  it('greeter', () => {
+    const s = withAug('greeter');
+    expect(play(s).land(1).got('greeter')).toBe(0); // 내가 지나면 없다
+    s.cur = 1;
+    expect(play(s).land(1).got('greeter', 0)).toBe(AUG.greetCash);
+  });
+  it('empire', () => {
+    const s = withAug('empire');
+    own(s, 0, '크루즈');
+    expect(tollOf(s, T('크루즈'))).toBe(BAL.transportToll[4]);
+  });
+  it('ceiling', () => {
+    const s = withAug('ceiling');
+    own(s, 1, '서울', 3);
+    s.lvl[T('서울')] = 4;
+    expect(S4).toBeGreaterThan(AUG.tollCap);
+    expect(play(s).land(T('서울')).got('toll')).toBe(AUG.tollCap);
+    s.round = 40;
+    expect(tollFor(s, 0, T('서울'))).toBe(Math.round(AUG.tollCap * inflation(40)));
+    s.round = 1;
+    s.lvl[T('서울')] = 0;
+    expect(play(s).land(T('서울')).got('toll')).toBe(S0);
+  });
+  it('charter', () => {
+    const g = play(withAug('charter')).land(1);
+    expect(g.has('space')).toHaveLength(1);
+    expect(g.p[0].space).toBe(true);
+    // 날아서 출발을 지나면 다시 예약되지 않는다
+    const s = withAug('charter');
+    s.players[0].pos = 50;
+    s.stack = [{ k: 'endTurn' }, { k: 'askSpace' }];
+    s.noExtra = true;
+    const h = play(s).do({ t: 'go', tile: 5 });
+    expect(h.has('pass')).toHaveLength(1);
+    expect(h.p[0].space).toBe(false);
+  });
+  it('megacity', () => {
+    const s = withAug('megacity');
+    own(s, 0, '서울', 1);
+    expect(tollOf(s, T('서울'))).toBe(S1);
+    for (const t of REGION_TILES[region('서울')]) own(s, 0, t, 1);
+    expect(tollOf(s, T('서울'))).toBe(Math.round(S1 * BAL.monopoly * AUG.megaMult));
+  });
+  it('bonusfloor', () => {
+    const g = play(withAug('bonusfloor', 2, 5000)).land(T('서울')).do({ t: 'buy', lvl: 2 });
+    expect(g.s.lvl[T('서울')]).toBe(3);
+    expect(g.p[0].cash).toBe(5000 - 80 - buildCost(g.p[0], T('서울'), 0, 2) + BAL.openCash);
+    // 이미 끝까지 지었거나 땅만 사면 덤이 없다
+    expect(play(withAug('bonusfloor', 2, 5000)).land(T('서울')).do({ t: 'buy', lvl: 3 }).s.lvl[T('서울')]).toBe(3);
+    expect(play(withAug('bonusfloor', 2, 5000)).land(T('서울')).do({ t: 'buy', lvl: 0 }).s.lvl[T('서울')]).toBe(0);
+  });
+  it('museum', () => {
+    const s = withAug('museum');
+    own(s, 0, '서울', 1);
+    aug(s, 0, 'salary', 'escape');
+    expect(tollOf(s, T('서울'))).toBe(Math.round(S1 * (1 + 3 * AUG.museumStep)));
+  });
+  it('worldbank', () => {
+    const g = play(withAug('worldbank')).land(1);
+    expect(g.got('worldbank', 0)).toBe(Math.round((1000 + BAL.salary) * AUG.bankRate));
+    expect(play(withAug('worldbank', 2, 9000)).land(1).got('worldbank', 0)).toBe(AUG.bankMax);
+  });
+});
+
+describe('같은 증강은 한 사람만', () => {
+  vit('후보와 다시 뽑기에 상대가 가진 증강이 나오지 않는다', () => {
+    const s = mk(3);
+    const silver = AUGMENTS.filter((a) => a.tier === 0).map((a) => a.id);
+    aug(s, 1, ...silver.slice(0, 8)); aug(s, 2, ...silver.slice(8, 16));
+    const held = new Set(silver.slice(0, 16));
+    for (let i = 0; i < 80; i++) {
+      s.rng = i;
+      s.stack = [{ k: 'endTurn' }, { k: 'askAug', seat: 0, why: 'lab', choices: ['salary'], rerolled: false }];
+      const c = (play(s).do({ t: 'augReroll' }).s.stack.at(-1) as Extract<Task, { k: 'askAug' }>).choices;
+      expect(c).toHaveLength(3);
+      expect(c.some((a) => held.has(a))).toBe(false);
+    }
+  });
+  vit('여섯 명이 끝까지 해도 복제한 사람만 같은 증강을 갖는다', () => {
+    for (let seed = 1; seed <= 12; seed++) {
+      let s = newGame({ players: 6, mode: 'r30', seed });
+      const r = seeded(seed);
+      const copied = new Set<AugId>();
+      while (!s.over) {
+        const t = s.stack.at(-1)!;
+        const a = decide(s, r, true);
+        if (t.k === 'askAug' && t.choices.length) {
+          expect(t.choices.length).toBeGreaterThanOrEqual(3);
+          for (const [i, id] of t.choices.entries()) {
+            const taken = s.players.some((q, k) => k !== t.seat && q.alive && q.augs.includes(id));
+            expect(taken).toBe(t.why === 'copy');
+            if (t.why === 'copy' && a.t === 'aug' && a.i === i) copied.add(id);
+          }
+        }
+        s = clone(s);
+        applyFast(s, a);
+      }
+      const all = s.players.filter((p) => p.alive).flatMap((p) => p.augs);
+      for (const id of new Set(all)) if (all.filter((x) => x === id).length > 1) expect(copied.has(id)).toBe(true);
+    }
+  });
+  vit('파산한 사람의 증강은 다시 나올 수 있다', () => {
+    const s = mk(3);
+    aug(s, 1, 'timelord', ...AUGMENTS.filter((a) => a.tier === 2).map((a) => a.id));
+    s.players[1].alive = false;
+    let seen = false;
+    for (let i = 0; i < 200 && !seen; i++) {
+      s.rng = i;
+      s.players[0].laps = 3;
+      s.stack = [{ k: 'endTurn' }, { k: 'askAug', seat: 0, why: 'lab', choices: ['salary'], rerolled: false }];
+      seen = (play(s).do({ t: 'augReroll' }).s.stack.at(-1) as Extract<Task, { k: 'askAug' }>).choices.some((a) => AUG_BY_ID[a].tier === 2);
+    }
+    expect(seen).toBe(true);
   });
 });
 

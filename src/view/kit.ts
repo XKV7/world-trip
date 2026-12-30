@@ -60,6 +60,8 @@ export class Kit {
     return this.add(new THREE.CapsuleGeometry(r, len, 4, 10), color, at, true);
   }
   lathe(pts: readonly (readonly [number, number])[], color: string, at: At = {}, seg = 14): this {
+    // 아래에서 위로 이어야 겉면이 바깥을 본다
+    if (pts[0][1] > pts[pts.length - 1][1]) pts = pts.slice().reverse();
     return this.add(new THREE.LatheGeometry(pts.map(([x, y]) => new THREE.Vector2(x, y)), seg), color, at, true);
   }
   /** 맞배지붕. 길이는 z */

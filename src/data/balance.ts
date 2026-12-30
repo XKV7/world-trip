@@ -1,9 +1,9 @@
 /** 밸런스 숫자. 조정은 여기서만 한다. (변경 기록: docs/BALANCE.md) */
 export const BAL = {
-  startCash: { 2: 300, 3: 260, 4: 220 } as Record<number, number>,
+  startCash: { 2: 300, 3: 260, 4: 220, 5: 200, 6: 180 } as Record<number, number>,
   salary: 100,
   /** 출발을 지날 때 총자산이 꼴찌면 월급과 따로 받는 돈 */
-  lastSalary: 30,
+  lastSalary: 50,
   /** 내 땅에 도착하면 받는 관광 수입: 지금 통행료의 비율과 상한 */
   visitRate: 0.2,
   visitMax: 40,
@@ -110,7 +110,7 @@ export const AUG = {
   premium: 0.5,
   runway: 3,
   revive: 120,
-  teleportEvery: 6,
+  teleportEvery: 7,
   proxyEvery: 5,
   /** 한 끗 차이를 쓴 뒤 다시 쓸 때까지의 라운드 (1이면 매 턴) */
   nudgeEvery: 4,
@@ -134,6 +134,26 @@ export const AUG = {
   globeMult: 1.5,
   agencyCash: 6,
   timeSalary: 2,
+  souvenirCash: 3,
+  stampMult: 2,
+  visitMult: 2,
+  buyCash: 8,
+  openMult: 2,
+  luckySum: 10,
+  luckyCash: 30,
+  couponOff: 10,
+  scratchCash: 20,
+  savings: 3,
+  skylineMult: 1.2,
+  hubStep: 0.15,
+  cornerCash: 35,
+  tipRate: 0.2,
+  greetCash: 12,
+  tollCap: 80,
+  megaMult: 2,
+  museumStep: 0.05,
+  bankRate: 0.04,
+  bankMax: 120,
 } as const;
 
 /** 이름표(r30, r15, last)는 온라인 보안 규칙에 적혀 있어 바꾸지 않는다. 라운드 수와 이름만 바꾼다. */

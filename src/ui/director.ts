@@ -1,6 +1,6 @@
 /** 이벤트를 순서대로 보여준다. 판단은 하지 않는다. */
 import { AUG_BY_ID, TIER_NAMES } from '../data/augments';
-import { BOARD, FUND, REGIONS, REGION_TILES } from '../data/board';
+import { BOARD, FUND, REGIONS, REGION_TILES, SIZE } from '../data/board';
 import { DISRUPTS, NEWS } from '../data/disrupts';
 import { KEY_BY_ID } from '../data/keys';
 import { KEY_NAME } from '../data/names';
@@ -124,7 +124,7 @@ export class Director {
           sound.play('fly');
           tk.play('joy');
           rig.suggest('full');
-          for (let i = 1; i <= 12; i++) await tk.hop((ev.from + i * 7) % 84, 130, 1.6);
+          for (let i = 1; i <= 13; i++) await tk.hop((ev.from + i * (SIZE / 13)) % SIZE, 125, 1.6);
           tk.play('idle');
         } else {
           sound.play(ev.mode === 'jail' ? 'bad' : 'fly');
@@ -263,7 +263,7 @@ export class Director {
         break;
       case 'space':
         sound.play('fly');
-        await this.show('우주여행 예약', '다음 턴에 원하는 칸으로', 800, false, ev.seat);
+        await this.show('비행 예약', '다음 턴에 원하는 칸으로', 800, false, ev.seat);
         break;
       case 'extra':
         await this.show('한 턴 더', EXTRA[ev.why], 600, false, ev.seat);

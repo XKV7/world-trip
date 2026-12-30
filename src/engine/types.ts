@@ -82,7 +82,8 @@ export type MoneyWhy =
   | 'keyGain' | 'keyGift' | 'keyFine' | 'keyTax' | 'mine' | 'steal' | 'aid' | 'augFull' | 'bankrupt'
   | 'emergency' | 'insurance' | 'attraction' | 'interest' | 'hunter' | 'longhaul' | 'shorthaul'
   | 'revenge' | 'premium' | 'revive' | 'proxy' | 'coown' | 'meal'
-  | 'stamp' | 'stampSet' | 'open' | 'treasure' | 'comfort' | 'holiday' | 'visit' | 'match' | 'mono' | 'island' | 'subscriber' | 'saboteur' | 'tollgate' | 'agency' | 'copycat' | 'cheer';
+  | 'stamp' | 'stampSet' | 'open' | 'treasure' | 'comfort' | 'holiday' | 'visit' | 'match' | 'mono' | 'island' | 'subscriber' | 'saboteur' | 'tollgate' | 'agency' | 'copycat' | 'cheer'
+  | 'souvenir' | 'worldbank' | 'greeter' | 'savings' | 'housewarming' | 'scratch' | 'corner' | 'tip' | 'lucky';
 
 /** 던지기 연출값. 규칙에는 쓰지 않는다. [세기 0~1, 방향 라디안, 변주 번호] */
 export type Throw = [number, number, number];

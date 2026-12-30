@@ -106,7 +106,7 @@ export class Hud {
       t.asset.textContent = p.alive ? `총 ${assets(s, i).toLocaleString()}` : '파산';
       t.root.classList.toggle('now', i === s.cur && !s.over);
       t.root.classList.toggle('dead', !p.alive);
-      const state = p.jailed ? '갇힘' : p.space ? '우주여행' : p.seized ? '주사위 1개' : '';
+      const state = p.jailed ? '갇힘' : p.space ? '비행 예약' : p.seized ? '주사위 1개' : '';
       t.chips.replaceChildren(
         // 자리가 좁으면 뒤쪽이 잘리므로 급한 것부터 둔다
         ...(state ? [h('i', { class: 'chip s' }, state)] : []),

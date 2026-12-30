@@ -1,5 +1,5 @@
 /**
- * Firebase Realtime Database로 하는 최대 4인 온라인.
+ * Firebase Realtime Database로 하는 최대 6인 온라인.
  * 상태와 행동 기록을 한 번에 쓰고, 서버 규칙이 "version이 정확히 1 큰 쓰기"만 받아들인다. 그래서 같은 행동이 두 번 도착하거나
  * 두 사람이 동시에 써도 하나만 남는다. 다른 화면은 행동 기록을 번호 순서대로 엔진에 다시 넣어 같은 이벤트를 재생한다.
  */
@@ -10,6 +10,7 @@ import {
   onDisconnect, onValue, orderByChild, orderByKey, push, query, ref, remove, serverTimestamp, set, startAt, type Unsubscribe, update,
 } from 'firebase/database';
 import type { ModeId } from '../data/balance';
+import { SIZE } from '../data/board';
 import { fixLook, type Look } from '../data/looks';
 import { upgrade } from '../engine/calc';
 import { actor, apply, newGame } from '../engine/engine';
@@ -17,8 +18,8 @@ import type { Action, GameState } from '../engine/types';
 import { CODE_CHARS, fbConfig, useEmulator } from './config';
 import type { AiLevel, Chat, Msg, Seat, Session, Step } from './session';
 
-export type SeatKey = 's0' | 's1' | 's2' | 's3';
-export const SEAT_KEYS: readonly SeatKey[] = ['s0', 's1', 's2', 's3'];
+export type SeatKey = 's0' | 's1' | 's2' | 's3' | 's4' | 's5';
+export const SEAT_KEYS: readonly SeatKey[] = ['s0', 's1', 's2', 's3', 's4', 's5'];
 export interface PlayerNode { uid?: string; name: string; look: string; ai?: AiLevel; online?: boolean; left?: number }
 export interface MetaNode { host: string; seat: SeatKey; status: 'lobby' | 'playing'; mode: ModeId; created: number; open?: true }
 /** 열린 방 목록의 한 줄 */
@@ -127,7 +128,7 @@ export class Room implements Chat {
       const ok = await set(ref(db, `rooms/${code}/players/${k}`), { uid, name, look: look.join(), online: true }).then(() => true, () => false);
       if (ok) return room.open();
     }
-    throw new Error('들어갈 수 없다. 코드가 틀렸거나, 자리가 꽉 찼거나(최대 4명), 이미 시작했거나, 24시간이 지난 방이다.');
+    throw new Error('들어갈 수 없다. 코드가 틀렸거나, 자리가 꽉 찼거나(최대 6명), 이미 시작했거나, 24시간이 지난 방이다.');
   }
 
   /** 이미 내 자리가 있는 방이면 돌아간다. 아니면 null */
@@ -212,6 +213,7 @@ export class Room implements Chat {
     try {
       const n = (await get(this.at('/state'))).val() as StateNode | null;
       if (!n || this.closed) return;
+      if ((JSON.parse(n.json) as GameState).owner.length !== SIZE) { this.gone('게임이 새 버전으로 바뀌어 이 방은 이어서 할 수 없다. 새 방을 만든다.'); return; }
       this.session = new OnlineSession(this, n);
       this.onStart(this.session);
     } catch { /* 다음 변화 때 다시 시도 */ } finally { this.opening = false; }

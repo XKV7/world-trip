@@ -165,3 +165,25 @@ test('기사회생: 돈이 모자랄 때 땅을 팔지 않고 파산하기를 �
   expect([r.owner[T('파리')], r.lvl[T('파리')], r.players[1].cash]).toEqual([0, 3, 200]);
   expect(errors).toEqual([]);
 });
+
+test('세계 정복: 상대의 랜드마크를 화면에서 인수한다', async ({ page }) => {
+  const errors = watch(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  const s = mk(3, 2000);
+  aug(s, 0, 'conquest');
+  own(s, 1, '서울', 4);
+  s.players[0].pos = T('서울') - 7;
+  rig(s, [1, 2, 4]);
+  const seats = ['지민', '하나', '코코'].map((name, k) => ({ name, look: [k, k, k + 1, k + 1, k], ai: null, online: true, standIn: false }));
+  await page.addInitScript((v) => { if (!sessionStorage.seeded) { sessionStorage.seeded = '1'; localStorage.setItem('world-trip.save.v1', v); } }, JSON.stringify({ seats, state: s }));
+  await page.goto('/?q=low&speed=100');
+  await page.getByRole('button', { name: /^이어하기/ }).click();
+  await page.locator('#roll').click();
+  const buy = page.getByRole('button', { name: /에 인수/ });
+  await expect(buy).toBeInViewport({ ratio: 1, timeout: 20_000 });
+  await buy.click();
+  await expect(page.locator('.log')).toContainText('지민이 서울을', { timeout: 20_000 });
+  const r = await page.evaluate(() => JSON.parse(localStorage.getItem('world-trip.save.v1')!).state) as typeof s;
+  expect([r.owner[T('서울')], r.lvl[T('서울')]]).toEqual([0, 4]);
+  expect(errors).toEqual([]);
+});

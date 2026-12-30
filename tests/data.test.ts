@@ -39,10 +39,10 @@ describe('데이터', () => {
     expect([n('이동'), n('받기'), n('내기'), n('보관')]).toEqual([12, 11, 7, 4]);
     expect(new Set(KEYS.map((k) => k.id)).size).toBe(34);
   });
-  it('증강 86종: 실버 38, 골드 26, 프리즘 20, 전설 2', () => {
-    expect(AUGMENTS).toHaveLength(86);
-    expect(AUGS_BY_TIER.map((t) => t.length)).toEqual([38, 26, 20, 2]);
-    expect(new Set(AUGMENTS.map((a) => a.id)).size).toBe(86);
+  it('증강 87종: 실버 38, 골드 26, 프리즘 20, 전설 3', () => {
+    expect(AUGMENTS).toHaveLength(87);
+    expect(AUGS_BY_TIER.map((t) => t.length)).toEqual([38, 26, 20, 3]);
+    expect(new Set(AUGMENTS.map((a) => a.id)).size).toBe(87);
   });
   it('방해 7종, 뉴스 6종', () => {
     expect(DISRUPT_IDS).toHaveLength(7);

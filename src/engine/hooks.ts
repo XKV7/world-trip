@@ -30,6 +30,8 @@ interface NumHooks {
   openCash: null;
   sellRate: null;
   takeoverRate: null;
+  /** 인수할 수 있는 가장 높은 단계 */
+  takeoverMax: null;
   /** 내 도시를 상대가 인수할 때 비용에 곱하는 값 */
   defenseMult: null;
   fundGain: null;
@@ -77,7 +79,8 @@ const NUM: { [H in NumHook]: readonly (readonly [AugId, (v: number, ctx: NumHook
   openCash: [['ribbon', (v) => v * AUG.openMult]],
   transportToll: [['empire', (_, all) => all], ['tycoon', (v) => v * AUG.transportMult]],
   sellRate: [['used', () => AUG.usedRate]],
-  takeoverRate: [['negotiator', () => AUG.negotiator]],
+  takeoverRate: [['negotiator', () => AUG.negotiator], ['conquest', () => AUG.conquest]],
+  takeoverMax: [['conquest', () => 4]],
   defenseMult: [['fortress', () => AUG.fortressMult]],
   fundGain: [['raiser', (v) => v * AUG.raiser]],
   hand: [['smuggler', (v) => v + AUG.smugglerHand]],
@@ -124,6 +127,7 @@ const FLAGS = {
   editor: 'editor',
   revive: 'revive',
   phoenix: 'phoenix',
+  conquest: 'conquest',
   autobuild: 'autobuild',
   coown: 'coown',
   transit: 'transit',

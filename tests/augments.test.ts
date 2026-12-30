@@ -2,7 +2,7 @@ import { afterAll, describe, expect, it as vit } from 'vitest';
 import { AUG_BY_ID, AUGMENTS, type AugId } from '../src/data/augments';
 import { AUG, BAL } from '../src/data/balance';
 import { BOARD, FUND, JAIL, REGION_TILES, SPACE } from '../src/data/board';
-import { buildCost, clone, hasMonopoly, inflation, landCost, sellGain, takeoverCost, tollFor, tollOf, swapTargets, upgrade, visitCash } from '../src/engine/calc';
+import { buildCost, clone, hasMonopoly, inflation, landCost, sellGain, takeoverCost, tollFor, tollOf, swapTargets, upgrade, valueAt, visitCash } from '../src/engine/calc';
 import { cardTargets, applyFast, newGame } from '../src/engine/engine';
 import { decide } from '../src/ai/policy';
 import { seeded } from '../src/ai/rand';
@@ -395,6 +395,27 @@ describe('증강 전설', () => {
     expect(g.s.cur).toBe(1); // 라운드마다 한 번뿐
     g.land(T('파리')).do({ t: 'pass' });
     expect([g.s.cur, g.s.round, g.p[0].twiceAt]).toEqual([0, 2, 1]); // 다음 라운드에 다시 쓸 수 있다
+  });
+  it('conquest', () => {
+    const s = withAug('conquest', 3, 5000);
+    own(s, 1, '서울', 4); own(s, 1, '하노이');
+    const value = valueAt(T('서울'), 4);
+    const worth = Math.round(value * AUG.conquest);
+    expect(takeoverCost(s, 0, T('서울'))).toBe(worth);
+    expect(takeoverCost(s, 2, T('서울'))).toBe(value * BAL.takeover);
+    const g = play(s).land(T('서울')).do({ t: 'takeover' });
+    expect([g.s.owner[T('서울')], g.s.lvl[T('서울')], g.got('takeover', 1)]).toEqual([0, 4, worth]);
+    // 증강이 없으면 호텔부터 인수할 수 없고, 수도는 세계 정복도 막는다
+    s.cur = 2;
+    expect(play(s).land(T('서울')).k).not.toBe('askTakeover');
+    s.cur = 0;
+    s.players[1].cap = T('서울');
+    expect(play(s).land(T('서울')).has('notice').some((n) => n.code === 'capital')).toBe(true);
+    s.players[1].cap = -1;
+    aug(s, 0, 'negotiator'); // 협상가와 겹쳐도 그대로
+    expect(takeoverCost(s, 0, T('서울'))).toBe(worth);
+    aug(s, 1, 'fortress');
+    expect(takeoverCost(s, 0, T('서울'))).toBe(Math.round(value * AUG.conquest * AUG.fortressMult));
   });
   /** 0번이 서울 통행료를 못 내고 파산한 직후 */
   const broke = (players: number): Play => {

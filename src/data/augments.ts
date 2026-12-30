@@ -106,6 +106,7 @@ const prism = def([
 /** 바퀴 수와 상관없이 아주 드물게만 나온다 (BAL.legendOdds) */
 const legend = def([
   ['timelord', '시간 여행자', `라운드마다 한 턴 더 하고, 월급이 ${AUG.timeSalary}배.`],
+  ['conquest', '세계 정복', `상대의 호텔과 랜드마크도 인수할 수 있고, 인수 비용은 도시 가치의 ${pct(AUG.conquest)}만 낸다. (수도는 제외)`],
   ['phoenix', '기사회생', `파산해도 ${AUG.ghostRounds}라운드 동안 땅과 건물이 남는다. (통행료는 없다) 그 안에 상대가 내 땅을 ${AUG.ghostHits}번 밟으면 모두 갖고 ${AUG.ghostCash}만(물가만큼 증가)과 함께 되살아난다. 돈이 모자랄 때 땅을 팔지 않고 바로 파산할 수도 있다.`],
 ], 3);
 

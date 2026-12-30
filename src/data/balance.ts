@@ -134,6 +134,8 @@ export const AUG = {
   globeMult: 1.5,
   agencyCash: 6,
   timeSalary: 2,
+  /** 세계 정복: 인수 비용은 도시 가치의 몇 배인가 */
+  conquest: 0.3,
   /** 기사회생: 파산 뒤 땅이 남는 라운드, 되살아나는 데 필요한 상대의 방문 */
   ghostRounds: 10,
   ghostHits: 3,

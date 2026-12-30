@@ -634,7 +634,7 @@ function step(c: Ctx, t: Task): boolean {
       const why: NoticeCode | null =
         owner < 0 || owner === s.cur ? 'noTakeover'
           : BOARD[t.tile].kind !== 'city' ? 'transportNoTakeover'
-            : s.lvl[t.tile] > BAL.takeoverMaxLevel ? 'noTakeover'
+            : s.lvl[t.tile] > fold(p, 'takeoverMax', BAL.takeoverMaxLevel, null) ? 'noTakeover'
               : s.players[owner].cap === t.tile ? 'capital'
                 : takeoverCost(s, s.cur, t.tile) > p.cash ? 'takeoverCash' : null;
       if (!why) return true;

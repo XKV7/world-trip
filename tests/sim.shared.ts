@@ -44,6 +44,7 @@ export function simSuite(players: number): void {
       const s = newGame({ players, mode: 'last', seed: g * 104729 + players });
       const rnd = seeded(g);
       if (g % 3 === 0) s.players[g % players].augs.push('phoenix'); // 드문 전설도 자주 겪게
+      if (g % 3 === 1) s.players[g % players].augs.push('conquest');
       while (!s.over) {
         const a = decide(s, rnd, g % 2 === 0);
         if (!legalActions(s).some((x) => sameAction(x, a))) throw new Error(`판 ${g}: AI가 불법 행동 ${JSON.stringify(a)}`);

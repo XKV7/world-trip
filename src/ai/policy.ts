@@ -20,7 +20,7 @@ const RESERVE = 35;
  * 철옹성만은 사람이 해 본 느낌을 따라 올렸다 (AI끼리는 인수를 덜 해서 낮게 나온다).
  */
 const POWER: Record<AugId, number> = {
-  timelord: 33, phoenix: 9, teleport: 28, charter: 20, runway: 21, reroll: 18, nudge: 18, fourth: 18, ceiling: 15, bonusfloor: 14, proxy: 14,
+  timelord: 33, phoenix: 9, conquest: 24, teleport: 28, charter: 20, runway: 21, reroll: 18, nudge: 18, fourth: 18, ceiling: 15, bonusfloor: 14, proxy: 14,
   globe: 14, freeland: 11, museum: 11, landlord: 11, earlymono: 10, fortress: 10, copycat: 9, immune: 9, ribbon: 9, worldbank: 8, materials: 10,
   autobuild: 8, jury: 7, insurance: 7, doublecheck: 7, freepass: 7, punctual: 7, agency: 7, suburb: 7, alley: 7, revenge: 7, skyline: 7,
   stampfan: 6, courier: 6, capital: 6, hunter: 6, salary: 6, tip: 6, hub: 5, district: 5, investor: 5, grouptour: 5, swap: 5, sturdy: 5,
@@ -255,6 +255,8 @@ export function decide(s: GameState, rnd: Rand, randomAug = false): Action {
       const mine = heldInRegion(s, r, seat);
       const foe = heldInRegion(s, r, s.owner[t.tile]);
       const left = p.cash - cost;
+      // 헐값에 살 수 있으면 돈이 남는 대로 사들인다
+      if (flag(p, 'conquest') && left >= RESERVE) return { t: 'takeover' };
       if ((mine === 2 || foe === 3) && left >= 15) return { t: 'takeover' };
       if ((mine === 1 || foe === 2) && left >= 80) return { t: 'takeover' };
       return { t: 'pass' };

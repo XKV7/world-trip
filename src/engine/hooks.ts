@@ -175,6 +175,8 @@ export const passesOnGain = (id: AugId): number => (id === 'freepass' ? AUG.free
 
 /** 시작 때는 아무도 땅이 없어 쓸 수 없는 증강 */
 export const NOT_AT_START: ReadonlySet<AugId> = new Set<AugId>(['swap']);
+/** 누구나 랜드마크를 짓게 된 뒤에는 쓸모없는 증강 */
+export const BEFORE_LANDMARK: ReadonlySet<AugId> = new Set<AugId>(['landmark']);
 
 /** 도시를 가진 지역 수 */
 export function regionsHeld(s: GameState, seat: number): number {

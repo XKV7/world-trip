@@ -249,6 +249,16 @@ describe('증강 프리즘', () => {
     const n = mk(); own(n, 0, '서울', 3);
     expect(play(n).land(T('서울')).has('notice')[0].code).toBe('maxed');
   });
+  vit('랜드마크 증강은 모두에게 열린 뒤에는 후보에 나오지 않는다', () => {
+    const s = mk();
+    s.round = BAL.landmarkFrom;
+    s.players[0].laps = 3;
+    for (let i = 0; i < 300; i++) {
+      s.rng = i * 977;
+      s.stack = [{ k: 'endTurn' }, { k: 'askTurn' }];
+      expect((play(s).land(15).s.stack.at(-1) as Extract<Task, { k: 'askAug' }>).choices).not.toContain('landmark');
+    }
+  });
   it('revive', () => {
     const s = withAug('revive', 2, 10);
     own(s, 1, '서울', 3); own(s, 0, '하노이');

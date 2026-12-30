@@ -102,6 +102,9 @@ export function isLast(s: GameState, seat: number): boolean {
   const mine = assets(s, seat);
   return s.players.every((p, i) => i === seat || !p.alive || assets(s, i) >= mine);
 }
+/** 꼴찌이고 앞선 사람이 있는가. 모두 똑같으면 아니다 */
+export const isBehind = (s: GameState, seat: number): boolean =>
+  isLast(s, seat) && s.players.some((p, i) => p.alive && assets(s, i) > assets(s, seat));
 /** 이 사람이 이 칸에서 실제로 낼 통행료 */
 export function tollFor(s: GameState, seat: number, tile: number): number {
   const v = tollOf(s, tile);
@@ -121,7 +124,9 @@ export function buildCost(p: Player, tile: number, from: number, to: number): nu
   return c;
 }
 
-export const maxLevel = (p: Player): number => fold(p, 'maxLevel', 3, null);
+export const landmarkRound = (s: GameState): number => Math.min(BAL.landmarkFrom, maxRounds(s) / 2);
+export const landmarkOpen = (s: GameState): boolean => s.round >= landmarkRound(s);
+export const maxLevel = (s: GameState, seat: number): number => (landmarkOpen(s) ? 4 : fold(s.players[seat], 'maxLevel', 3, null));
 export const handLimit = (p: Player): number => fold(p, 'hand', BAL.hand, null);
 export const takeoverCost = (s: GameState, buyer: number, tile: number): number =>
   round(valueAt(tile, s.lvl[tile]) * fold(s.players[buyer], 'takeoverRate', BAL.takeover, null)

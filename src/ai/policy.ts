@@ -62,7 +62,7 @@ export function landingValue(s: GameState, seat: number, tile: number): number {
         return v + t.price * (p.cash >= cost + t.price ? 0.8 : 0.4) + held * 12;
       }
       const l = s.lvl[tile];
-      if (l >= maxLevel(p) || buildCost(p, tile, l, l + 1) > p.cash) return v;
+      if (l >= maxLevel(s, seat) || buildCost(p, tile, l, l + 1) > p.cash) return v;
       return v + t.price * (BAL.toll[l + 1] - BAL.toll[l]) * 0.35;
     }
   }
@@ -155,7 +155,7 @@ function chooseCard(s: GameState, rnd: Rand): Action | null {
 function bestLevel(s: GameState, tile: number, from: number, land: number, reserve: number): number {
   const p = s.players[s.cur];
   let l = from;
-  while (l < maxLevel(p) && p.cash - land - buildCost(p, tile, from, l + 1) >= reserve) l++;
+  while (l < maxLevel(s, s.cur) && p.cash - land - buildCost(p, tile, from, l + 1) >= reserve) l++;
   return l;
 }
 

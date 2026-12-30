@@ -2,6 +2,8 @@
 export const BAL = {
   startCash: { 2: 300, 3: 260, 4: 220 } as Record<number, number>,
   salary: 100,
+  /** 출발을 지날 때 총자산이 꼴찌면 월급과 따로 받는 돈 */
+  lastSalary: 30,
   /** 내 땅에 도착하면 받는 관광 수입: 지금 통행료의 비율과 상한 */
   visitRate: 0.2,
   visitMax: 40,
@@ -29,6 +31,8 @@ export const BAL = {
   build: [0, 0.5, 0.8, 1.2, 1.5],
   /** 단계별 통행료 (땅값 배수): 땅, 별장, 빌딩, 호텔, 랜드마크 */
   toll: [0.3, 0.75, 1.45, 2.3, 3.5],
+  /** 누구나 랜드마크를 지을 수 있는 라운드. 짧은 판에서는 판의 절반부터 */
+  landmarkFrom: 30,
   monopoly: 2,
   monopolyNeed: 3,
   transportToll: [0, 6, 14, 28, 50],

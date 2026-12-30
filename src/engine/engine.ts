@@ -9,12 +9,12 @@ import { DISRUPT_IDS, DISRUPTS, NEWS, NEWS_IDS, type DisruptId } from '../data/d
 import { KEY_BY_ID, KEYS } from '../data/keys';
 import {
   assets, buildCost, canSwap, capTargets, cheapest, clone, coTargets, down, handLimit,
-  hasMonopoly, heldEscape, heldPass, inflation, isDark,
+  hasMonopoly, heldEscape, heldPass, inflation, isDark, isBehind, landmarkOpen,
   landCost, liquidation, maxLevel, maxRounds, passCount, proxyReady, rank, sellGain, takeoverCost, teleportReady,
   swapTargets, tollFor, tollOf, stampCount, valueAt, visitCash, fourthReady, nudgeReady, rerollReady,
 } from './calc';
 import {
-  cardsOnGain, cardsOnVictim, cashHook, flag, flagAug, fold, NOT_AT_START, passesOnGain, regionsHeld, round,
+  cardsOnGain, cardsOnVictim, cashHook, flag, flagAug, fold, BEFORE_LANDMARK, NOT_AT_START, passesOnGain, regionsHeld, round,
   type CashHook, type CashHooksCtx,
 } from './hooks';
 import { int, pick, shuffle } from './rng';
@@ -114,14 +114,14 @@ export function legalActions(s: GameState): Action[] {
     }
     case 'askBuy': {
       const r: Action[] = [{ t: 'pass' }];
-      const top = BOARD[t.tile].kind === 'city' ? maxLevel(p) : 0;
+      const top = BOARD[t.tile].kind === 'city' ? maxLevel(s, s.cur) : 0;
       for (let l = 0; l <= top && landCost(p, t.tile) + buildCost(p, t.tile, 0, l) <= p.cash; l++) r.push({ t: 'buy', lvl: l });
       return r;
     }
     case 'askBuild': {
       const r: Action[] = [{ t: 'pass' }];
       const from = s.lvl[t.tile];
-      for (let l = from + 1; l <= maxLevel(p) && buildCost(p, t.tile, from, l) <= p.cash; l++) r.push({ t: 'build', lvl: l });
+      for (let l = from + 1; l <= maxLevel(s, s.cur) && buildCost(p, t.tile, from, l) <= p.cash; l++) r.push({ t: 'build', lvl: l });
       return r;
     }
     case 'askToll': {
@@ -283,8 +283,10 @@ function passStart(c: Ctx, exact: boolean): void {
   const seat = s.cur;
   const p = s.players[seat];
   p.laps++;
+  const last = isBehind(s, seat);
   emit(c, { e: 'pass', seat, exact });
   pay(c, 'bank', seat, round(fold(p, 'salary', BAL.salary, exact)), 'salary', 0);
+  if (last) pay(c, 'bank', seat, BAL.lastSalary, 'cheer', 0);
   fire(c, seat, 'passStart', regionsHeld(s, seat), 0);
   if (flag(p, 'autobuild')) autoBuild(c, seat);
   if (flag(p, 'nonstop') && !s.noExtra) {
@@ -296,7 +298,7 @@ function passStart(c: Ctx, exact: boolean): void {
 
 function autoBuild(c: Ctx, seat: number): void {
   const s = c.s;
-  const top = maxLevel(s.players[seat]);
+  const top = maxLevel(s, seat);
   let best = -1;
   let gain = 0;
   for (const t of CITIES) {
@@ -360,7 +362,7 @@ function gainAug(c: Ctx, seat: number, id: AugId): void {
     p.augs.pop();
     p.banned.push(id);
     const pool = [...new Set(c.s.players.flatMap((q, i) => (i !== seat && q.alive ? q.augs : [])))]
-      .filter((a) => !p.augs.includes(a) && !p.banned.includes(a));
+      .filter((a) => !p.augs.includes(a) && !p.banned.includes(a) && !(landmarkOpen(c.s) && BEFORE_LANDMARK.has(a)));
     if (pool.length) c.s.stack.push({ k: 'askAug', seat, why: 'copy', choices: shuffle(c.s, pool).slice(0, 3), rerolled: true });
     else {
       notice(c, seat, 'copyNone');
@@ -385,7 +387,7 @@ function rollChoices(s: GameState, seat: number, why: AugWhy, not: readonly AugI
     for (const t of [tier, (tier + 1) % 3, (tier + 2) % 3]) {
       if ((t !== tier && row[t] === 0) || (vip && t === 0)) continue;
       const pool = AUGS_BY_TIER[t].filter((a) =>
-        !(why === 'setup' && NOT_AT_START.has(a)) && !p.augs.includes(a) && !p.banned.includes(a) && !out.includes(a) && !not.includes(a));
+        !(why === 'setup' && NOT_AT_START.has(a)) && !(landmarkOpen(s) && BEFORE_LANDMARK.has(a)) && !p.augs.includes(a) && !p.banned.includes(a) && !out.includes(a) && !not.includes(a));
       if (pool.length) { out.push(pick(s, pool)); break; }
     }
   }
@@ -885,7 +887,7 @@ function arriveLand(c: Ctx, tile: number): void {
     pay(c, 'bank', seat, visitCash(s, tile), 'visit', tile);
     if (BOARD[tile].kind !== 'city') return;
     const l = s.lvl[tile];
-    if (l >= maxLevel(p)) notice(c, seat, 'maxed', tile);
+    if (l >= maxLevel(s, s.cur)) notice(c, seat, 'maxed', tile);
     else if (buildCost(p, tile, l, l + 1) > p.cash) notice(c, seat, 'noCash', tile);
     else s.stack.push({ k: 'askBuild', tile });
     return;

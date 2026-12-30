@@ -3,7 +3,7 @@ import { AUG, BAL } from '../src/data/balance';
 import { FUND, JAIL, REGION_TILES, SPACE } from '../src/data/board';
 import { DISRUPT_IDS } from '../src/data/disrupts';
 import { KEYS } from '../src/data/keys';
-import { assets, down, inflation, isDark, rank, stampCount, tollOf } from '../src/engine/calc';
+import { assets, down, inflation, isDark, maxLevel, rank, stampCount, tollOf } from '../src/engine/calc';
 import { apply, legalActions, matchOf, newGame } from '../src/engine/engine';
 import { round } from '../src/engine/hooks';
 import type { GameState } from '../src/engine/types';
@@ -67,6 +67,27 @@ describe('경제', () => {
     const g = play(mk(2, 50)).land(T('서울'));
     expect(g.has('notice')[0].code).toBe('noCash');
     expect(g.s.cur).toBe(1);
+  });
+  it('랜드마크는 30라운드부터 누구나, 30라운드짜리 판은 15라운드부터', () => {
+    const s = mk(); own(s, 0, '서울', 3);
+    s.round = BAL.landmarkFrom - 1;
+    expect(play(s).land(T('서울')).has('notice')[0].code).toBe('maxed');
+    s.round = BAL.landmarkFrom;
+    const g = play(s).land(T('서울')).do({ t: 'build', lvl: 4 });
+    expect(g.s.lvl[T('서울')]).toBe(4);
+    s.mode = 'r15'; s.round = 14;
+    expect(maxLevel(s, 0)).toBe(3);
+    s.round = 15;
+    expect(maxLevel(s, 0)).toBe(4);
+  });
+  it('꼴찌는 출발을 지날 때 30만을 더 받는다. 모두 똑같으면 없다', () => {
+    const s = mk(3);
+    expect(play(s).land(1).got('cheer')).toBe(0);
+    s.players[0].cash = 900;
+    const g = play(s).land(1);
+    expect([g.got('salary'), g.got('cheer')]).toEqual([BAL.salary, BAL.lastSalary]);
+    s.players[1].cash = 800;
+    expect(play(s).land(1).got('cheer')).toBe(0);
   });
   it('인수: 가치의 2배, 호텔 이상과 교통은 불가', () => {
     const s = mk(); own(s, 1, '서울', 2);

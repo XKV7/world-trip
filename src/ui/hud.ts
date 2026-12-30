@@ -3,7 +3,7 @@ import { AUG, BAL } from '../data/balance';
 import { BOARD, REGIONS } from '../data/board';
 import { DISRUPTS } from '../data/disrupts';
 import {
-  assets, handLimit, hasMonopoly, inflation, isDark, maxRounds, owned, passCount, stampCount, tollOf, valueAt, visitCash,
+  assets, handLimit, hasMonopoly, inflation, isDark, landmarkRound, maxLevel, maxRounds, owned, passCount, stampCount, tollOf, valueAt, visitCash,
 } from '../engine/calc';
 import { regionsHeld } from '../engine/hooks';
 import type { GameState } from '../engine/types';
@@ -174,7 +174,7 @@ export class Hud {
     const ownerLine = h('p', { class: 'ownerline' }, o >= 0 ? seatMark(o) : null, o >= 0 ? `주인 ${name(o)}` : '주인 없음');
     if (t.kind === 'city') {
       const as = o >= 0 ? o : s.cur;
-      const top = o >= 0 && s.players[o].augs.includes('landmark') || s.lvl[tile] === 4 ? 4 : 3;
+      const top = Math.max(maxLevel(s, as), s.lvl[tile]);
       const mono = o >= 0 && hasMonopoly(s, t.region, o);
       this.openSheet(head, [
         h('p', { class: 'sub' }, `${REGIONS[t.region]} · 땅값 ${won(t.price)} · 가치 ${won(valueAt(tile, Math.max(0, s.lvl[tile])))}${mono ? ' · 독점' : ''}`),
@@ -182,6 +182,7 @@ export class Hud {
         h('table', { class: 'tolls' }, h('tbody', {}, LEVELS.slice(0, top + 1).map((n, l) =>
           h('tr', { class: o >= 0 && s.lvl[tile] === l ? 'on' : '' }, h('th', {}, n), h('td', {}, l ? `건설 ${won(Math.floor(t.price * BAL.build[l] + 0.5))}` : `땅값 ${won(t.price)}`), h('td', {}, h('b', {}, won(tollOf(s, tile, as, l))))))),
         ),
+        top < 4 ? h('p', { class: 'fine' }, `${landmarkRound(s)}라운드부터 호텔을 ${LEVELS[4]}로 올릴 수 있다`) : null,
         h('p', { class: 'fine' }, o >= 0 ? `지금 물가, 증강, 독점을 반영한 통행료. 주인이 오면 ${won(visitCash(s, tile))}을 번다` : `${name(as)} 기준 예상 통행료`),
       ], close);
       return;

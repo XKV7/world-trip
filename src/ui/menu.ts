@@ -45,6 +45,7 @@ export function menuPanel(stage: Stage, changed: () => void, leave: (() => void)
         h('li', {}, `같은 눈이 2개면 ${BAL.matchCash[2]}만, 3개면 ${BAL.matchCash[3]}만. 복지기금은 라운드마다 ${BAL.fundDrip}만씩 쌓인다.`),
         h('li', {}, `처음 밟는 지역마다 여권 도장을 찍고 ${BAL.stampCash}만. ${BAL.stampSet}개를 모을 때마다 ${BAL.stampSetCash}만 더.`),
         h('li', {}, `호텔을 지으면 ${BAL.openCash}만, 같은 눈으로 무인도를 나가면 ${BAL.treasure}만. ${BAL.comfortFrom}만 이상 통행료를 내면 ${BAL.comfortRate * 100}%를 돌려받는다.`),
+        h('li', {}, `${BAL.landmarkFrom}라운드(짧은 판은 절반)부터 호텔을 랜드마크로 올릴 수 있다. 총자산이 꼴찌면 출발을 지날 때 ${BAL.lastSalary}만을 더 받는다.`),
         h('li', {}, '차례는 판마다 무작위로 정한다. 위쪽 이름표가 차례 순서다.'),
         h('li', {}, '주사위 3개가 모두 같으면 한 턴 더. 무인도에서는 2개만 같아도 나온다.'),
         h('li', {}, `${BAL.inflationFrom}라운드부터 ${BAL.inflationEvery}라운드마다 물가가 ${Math.round(BAL.inflationStep * 100)}%씩 올라 통행료가 비싸진다. ${BAL.newsEvery}라운드마다 세계 뉴스가 나온다.`),

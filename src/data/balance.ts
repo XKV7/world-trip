@@ -90,6 +90,8 @@ export const AUG = {
   doubleKeys: 2,
   landlord: 1.35,
   negotiator: 1.4,
+  /** 철옹성 주인의 도시를 인수할 때 비용에 곱하는 값 */
+  fortressMult: 2,
   attraction: 12,
   interest: 0.15,
   interestMax: 50,

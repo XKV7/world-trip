@@ -35,7 +35,6 @@ export const NOTICE: Readonly<Record<NoticeCode, string>> = {
   noCash: '살 돈이 모자라 지나친다',
   maxed: '더 지을 수 없다',
   noTakeover: '호텔 이상은 인수할 수 없다',
-  fortress: '철옹성이라 인수할 수 없다',
   noCityToSell: '팔 도시가 없어 그냥 지나간다',
   noCity: '내 도시가 없어 팔 엽서도 없다',
   noBuilding: '건물이 없어 낼 돈도 없다',

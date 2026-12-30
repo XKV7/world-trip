@@ -9,6 +9,7 @@ import {
   buildCost, hasMonopoly, landCost, passCount, sellGain, swapTargets, takeoverCost, teleportReady, tollOf,
 } from '../engine/calc';
 import { actor, diceCount, legalActions, pending } from '../engine/engine';
+import { fold } from '../engine/hooks';
 import type { Action, GameState, Throw } from '../engine/types';
 import type { Seat } from '../net/session';
 import { REGION_COLORS, SEATS } from '../view/palette';
@@ -101,7 +102,7 @@ export class Prompt {
         const o = s.owner[t.tile];
         const next = { ...s, owner: s.owner.slice() };
         next.owner[t.tile] = seat;
-        this.ticket(`${josa(BOARD[t.tile].name, '을/를')} 인수할까?`, `${this.name(o)}의 ${LEVELS[s.lvl[t.tile]]} · ${REGIONS[BOARD[t.tile].region]}`, [
+        this.ticket(`${josa(BOARD[t.tile].name, '을/를')} 인수할까?`, `${this.name(o)}의 ${LEVELS[s.lvl[t.tile]]} · ${REGIONS[BOARD[t.tile].region]}${fold(s.players[o], 'defenseMult', 1, null) > 1 ? ` · ${AUG_BY_ID.fortress.name} ${AUG.fortressMult}배` : ''}`, [
           this.choice(`${won(cost)}에 인수`, `남는 현금 ${won(p.cash - cost)} · 새 통행료 ${won(tollOf(next, t.tile))}`, () => this.act({ t: 'takeover' }), 'main'),
           this.choice('그냥 두기', '', () => this.act({ t: 'pass' })),
         ], t.tile);

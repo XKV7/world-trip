@@ -584,8 +584,7 @@ function step(c: Ctx, t: Task): boolean {
         owner < 0 || owner === s.cur ? 'noTakeover'
           : BOARD[t.tile].kind !== 'city' ? 'transportNoTakeover'
             : s.lvl[t.tile] > BAL.takeoverMaxLevel ? 'noTakeover'
-              : flag(s.players[owner], 'noTakeover') ? 'fortress'
-                : s.players[owner].cap === t.tile ? 'capital'
+              : s.players[owner].cap === t.tile ? 'capital'
                 : takeoverCost(s, s.cur, t.tile) > p.cash ? 'takeoverCash' : null;
       if (!why) return true;
       s.stack.pop();

@@ -156,9 +156,13 @@ describe('증강 골드', () => {
   });
   it('fortress', () => {
     const s = mk(); aug(s, 1, 'fortress'); own(s, 1, '서울');
-    const g = play(s).land(T('서울'));
-    expect(g.has('notice').some((n) => n.code === 'fortress')).toBe(true);
-    expect(g.s.cur).toBe(1);
+    expect(takeoverCost(s, 0, T('서울'))).toBe(80 * BAL.takeover * AUG.fortressMult);
+    const g = play(s).land(T('서울')).do({ t: 'takeover' });
+    expect(g.p.map((p) => p.cash)).toEqual([1000 - S0 - 320, 1000 + S0 + 320]); // 두 배 값은 주인이 받는다
+    aug(s, 0, 'negotiator');
+    expect(takeoverCost(s, 0, T('서울'))).toBe(224); // 협상가와 겹치면 곱한다
+    s.players[0].cash = 200;
+    expect(play(s).land(T('서울')).has('notice')[0].code).toBe('takeoverCash');
   });
   it('attraction', () => {
     const s = mk(); aug(s, 1, 'attraction'); own(s, 1, '고속열차');
@@ -489,9 +493,9 @@ describe('증강 추가분', () => {
   it('swap', () => {
     const s = mk(3);
     own(s, 0, '하노이', 3); own(s, 1, '서울', 2); own(s, 2, '도쿄', 3); own(s, 2, '파리', 0);
-    aug(s, 2, 'fortress');
+    s.players[2].cap = T('파리');
     const g = take(s, 'swap');
-    expect(g.legal()).toEqual([{ t: 'pass' }, { t: 'swap', give: T('하노이'), take: T('서울') }]); // 호텔, 철옹성은 제외
+    expect(g.legal()).toEqual([{ t: 'pass' }, { t: 'swap', give: T('하노이'), take: T('서울') }]); // 호텔, 수도는 제외
     g.do({ t: 'swap', give: T('하노이'), take: T('서울') });
     expect([g.s.owner[T('서울')], g.s.lvl[T('서울')], g.s.owner[T('하노이')], g.s.lvl[T('하노이')]]).toEqual([0, 2, 1, 3]);
     expect(g.p[0].swap).toBe(false);

@@ -22,6 +22,8 @@ interface NumHooks {
   transportToll: null;
   sellRate: null;
   takeoverRate: null;
+  /** 내 도시를 상대가 인수할 때 비용에 곱하는 값 */
+  defenseMult: null;
   fundGain: null;
   hand: null;
   cardsPerTurn: null;
@@ -56,6 +58,7 @@ const NUM: { [H in NumHook]: readonly (readonly [AugId, (v: number, ctx: NumHook
   transportToll: [['tycoon', (v) => v * AUG.transportMult]],
   sellRate: [['used', () => AUG.usedRate]],
   takeoverRate: [['negotiator', () => AUG.negotiator]],
+  defenseMult: [['fortress', () => AUG.fortressMult]],
   fundGain: [['raiser', (v) => v * AUG.raiser]],
   hand: [['smuggler', (v) => v + AUG.smugglerHand]],
   cardsPerTurn: [['chain', () => AUG.chainCards]],
@@ -80,7 +83,6 @@ const FLAGS = {
   noJail: 'escape',
   taxFree: 'taxfree',
   immune: 'immune',
-  noTakeover: 'fortress',
   reroll: 'reroll',
   nudge: 'nudge',
   runway: 'runway',

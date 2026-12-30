@@ -160,7 +160,7 @@ export interface GameState {
 }
 
 export type NoticeCode =
-  | 'noCash' | 'maxed' | 'noTakeover' | 'fortress' | 'noCityToSell' | 'noCity' | 'noBuilding' | 'fundEmpty'
+  | 'noCash' | 'maxed' | 'noTakeover' | 'noCityToSell' | 'noCity' | 'noBuilding' | 'fundEmpty'
   | 'taxFree' | 'noCash0' | 'newsNoTarget' | 'autobuildNone' | 'coWait' | 'mineImmune' | 'barricadeImmune'
   | 'transit' | 'capital' | 'capWait' | 'swapWait' | 'copyNone' | 'lostExtra' | 'transportNoTakeover' | 'takeoverCash';
 

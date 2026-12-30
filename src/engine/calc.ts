@@ -124,7 +124,8 @@ export function buildCost(p: Player, tile: number, from: number, to: number): nu
 export const maxLevel = (p: Player): number => fold(p, 'maxLevel', 3, null);
 export const handLimit = (p: Player): number => fold(p, 'hand', BAL.hand, null);
 export const takeoverCost = (s: GameState, buyer: number, tile: number): number =>
-  round(valueAt(tile, s.lvl[tile]) * fold(s.players[buyer], 'takeoverRate', BAL.takeover, null));
+  round(valueAt(tile, s.lvl[tile]) * fold(s.players[buyer], 'takeoverRate', BAL.takeover, null)
+    * fold(s.players[s.owner[tile]], 'defenseMult', 1, null));
 
 export const sellGain = (p: Player, tile: number, lvl: number): number =>
   down(STEP_VALUE[tile][lvl] * fold(p, 'sellRate', BAL.sellRate, null));
@@ -171,8 +172,7 @@ export function swapTargets(s: GameState, seat: number): { give: number[]; take:
   const free = (t: number): boolean => s.players[s.owner[t]].cap !== t;
   return {
     give: CITIES.filter((t) => s.owner[t] === seat && free(t)),
-    take: CITIES.filter((t) => s.owner[t] >= 0 && s.owner[t] !== seat && s.lvl[t] <= BAL.takeoverMaxLevel
-      && !flag(s.players[s.owner[t]], 'noTakeover') && free(t)),
+    take: CITIES.filter((t) => s.owner[t] >= 0 && s.owner[t] !== seat && s.lvl[t] <= BAL.takeoverMaxLevel && free(t)),
   };
 }
 export const canSwap = (s: GameState, seat: number): boolean => {

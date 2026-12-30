@@ -133,6 +133,7 @@ export function legalActions(s: GameState): Action[] {
     case 'debt': {
       const r: Action[] = [];
       for (let i = 0; i < SIZE; i++) if (s.owner[i] === t.seat) r.push({ t: 'sell', tile: i });
+      if (flag(p, 'phoenix')) r.push({ t: 'fall' });
       return r;
     }
     case 'askTakeover': return [{ t: 'pass' }, { t: 'takeover' }];
@@ -491,6 +492,7 @@ function hauntedLand(c: Ctx, seat: number, owner: number, tile: number): void {
   if (p.ghostHits < AUG.ghostHits) return;
   Object.assign(p, { alive: true, ghostUntil: 0, ghostHits: 0, out: 0 });
   emit(c, { e: 'comeback', seat: owner });
+  pay(c, 'bank', owner, round(AUG.ghostCash * inflation(c.s.round)), 'comeback');
 }
 
 function finish(c: Ctx): void {
@@ -1159,6 +1161,12 @@ function act(c: Ctx, a: Action): void {
     }
     case 'toll': payToll(c, t as T<'askToll'>, a.how); break;
     case 'sell': sellStep(c, s.cur, a.tile); break;
+    case 'fall': {
+      const d = t as T<'debt'>;
+      s.stack.pop();
+      goBroke(c, d.seat, d.to);
+      break;
+    }
     case 'takeover': {
       const { tile } = t as T<'askTakeover'>;
       const owner = s.owner[tile];

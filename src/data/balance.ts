@@ -137,6 +137,8 @@ export const AUG = {
   /** 기사회생: 파산 뒤 땅이 남는 라운드, 되살아나는 데 필요한 상대의 방문 */
   ghostRounds: 10,
   ghostHits: 3,
+  /** 되살아날 때 받는 돈. 물가만큼 곱한다 */
+  ghostCash: 1000,
   souvenirCash: 3,
   stampMult: 2,
   visitMult: 2,

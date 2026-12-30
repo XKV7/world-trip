@@ -142,3 +142,26 @@ test('기사회생: 파산해도 땅이 남고, 세 번째로 밟히면 말이 �
   expect([r.players[0].alive, r.owner[T('런던')], r.lvl[T('런던')], r.players[1].cash]).toEqual([true, 0, 2, 300]);
   expect(errors).toEqual([]);
 });
+
+test('기사회생: 돈이 모자랄 때 땅을 팔지 않고 파산하기를 고른다', async ({ page }) => {
+  const errors = watch(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  const s = mk(3, 100);
+  aug(s, 0, 'phoenix');
+  for (const t of ['하노이', '파리', '런던', '도쿄', '뉴욕', '로마']) own(s, 0, t, 3);
+  own(s, 1, '서울', 4);
+  s.players[0].pos = T('서울') - 7;
+  rig(s, [1, 2, 4]);
+  const seats = ['지민', '하나', '코코'].map((name, k) => ({ name, look: [k, k, k + 1, k + 1, k], ai: null, online: true, standIn: false }));
+  await page.addInitScript((v) => { if (!sessionStorage.seeded) { sessionStorage.seeded = '1'; localStorage.setItem('world-trip.save.v1', v); } }, JSON.stringify({ seats, state: s }));
+  await page.goto('/?q=low&speed=100');
+  await page.getByRole('button', { name: /^이어하기/ }).click();
+  await page.locator('#roll').click();
+  const fall = page.getByRole('button', { name: /^팔지 않고 파산하기/ });
+  await expect(fall).toBeInViewport({ ratio: 1, timeout: 20_000 });
+  await fall.click();
+  await expect(page.locator('.players')).toContainText('부활 0/3 · 11R까지', { timeout: 20_000 });
+  const r = await page.evaluate(() => JSON.parse(localStorage.getItem('world-trip.save.v1')!).state) as typeof s;
+  expect([r.owner[T('파리')], r.lvl[T('파리')], r.players[1].cash]).toEqual([0, 3, 200]);
+  expect(errors).toEqual([]);
+});

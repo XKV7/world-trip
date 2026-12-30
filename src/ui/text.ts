@@ -30,7 +30,7 @@ const WHY: Partial<Record<MoneyWhy, string>> = {
   revive: '두 번째 인생', proxy: '대납', coown: '공동 명의', meal: '기내식',
   stamp: '여권 도장', stampSet: `도장 ${BAL.stampSet}개`, open: '호텔 개장', treasure: '무인도 보물', comfort: '통행료 위로금', holiday: '황금연휴',
   visit: '관광 수입', match: '같은 눈 용돈', mono: '독점 축하금', island: '무인도 별장', subscriber: '뉴스 구독', saboteur: '방해 보조금', tollgate: '톨게이트', agency: '여행사', copycat: '복제', cheer: '꼴찌 응원금',
-  souvenir: '기념품 가게', worldbank: '세계 은행', greeter: '환영 인사', savings: '정기 적금', housewarming: '입주 축하금', scratch: '즉석 복권', corner: '모서리 명당', tip: '팁 문화', lucky: '행운의 숫자',
+  souvenir: '기념품 가게', worldbank: '세계 은행', greeter: '환영 인사', savings: '정기 적금', housewarming: '입주 축하금', scratch: '즉석 복권', corner: '모서리 명당', tip: '팁 문화', lucky: '행운의 숫자', comeback: '기사회생',
 };
 export const NOTICE: Readonly<Record<NoticeCode, string>> = {
   noCash: '살 돈이 모자라 지나친다',

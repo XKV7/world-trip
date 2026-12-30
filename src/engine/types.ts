@@ -86,7 +86,7 @@ export type MoneyWhy =
   | 'emergency' | 'insurance' | 'attraction' | 'interest' | 'hunter' | 'longhaul' | 'shorthaul'
   | 'revenge' | 'premium' | 'revive' | 'proxy' | 'coown' | 'meal'
   | 'stamp' | 'stampSet' | 'open' | 'treasure' | 'comfort' | 'holiday' | 'visit' | 'match' | 'mono' | 'island' | 'subscriber' | 'saboteur' | 'tollgate' | 'agency' | 'copycat' | 'cheer'
-  | 'souvenir' | 'worldbank' | 'greeter' | 'savings' | 'housewarming' | 'scratch' | 'corner' | 'tip' | 'lucky';
+  | 'souvenir' | 'worldbank' | 'greeter' | 'savings' | 'housewarming' | 'scratch' | 'corner' | 'tip' | 'lucky' | 'comeback';
 
 /** 던지기 연출값. 규칙에는 쓰지 않는다. [세기 0~1, 방향 라디안, 변주 번호] */
 export type Throw = [number, number, number];
@@ -109,6 +109,8 @@ export type Action =
   | { t: 'pass' }
   | { t: 'toll'; how: 'pay' | 'pass' | 'proxy' }
   | { t: 'sell'; tile: number }
+  /** 기사회생을 믿고 땅을 팔지 않은 채 파산한다 */
+  | { t: 'fall' }
   | { t: 'takeover' }
   | { t: 'key'; i: number }
   | { t: 'discard'; card: DisruptId }

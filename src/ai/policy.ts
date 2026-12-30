@@ -1,12 +1,12 @@
 /** 보통 AI. 난수와 상태만 보고 합법 행동 하나를 고른다. 어려움 AI의 모의 실행에도 쓰이므로 빨라야 한다. */
 import type { AugId } from '../data/augments';
-import { BAL } from '../data/balance';
+import { AUG, BAL } from '../data/balance';
 import { BOARD, CITIES, REGION_TILES, SIZE } from '../data/board';
 import type { DisruptId } from '../data/disrupts';
 import { KEY_BY_ID } from '../data/keys';
 import {
   assets, buildCost, capTargets, cheapest, coTargets, heldEscape, landCost, maxLevel, passCount, proxyReady, takeoverCost,
-  swapTargets, teleportReady, tollFor, tollOf, valueAt, visitCash,
+  swapTargets, teleportReady, tollFor, tollOf, valueAt, visitCash, owned,
 } from '../engine/calc';
 import { actor, cardTargets, matchOf, pending } from '../engine/engine';
 import { flag, fold, heldInRegion } from '../engine/hooks';
@@ -20,7 +20,7 @@ const RESERVE = 35;
  * 철옹성만은 사람이 해 본 느낌을 따라 올렸다 (AI끼리는 인수를 덜 해서 낮게 나온다).
  */
 const POWER: Record<AugId, number> = {
-  timelord: 33, phoenix: 4, teleport: 28, charter: 20, runway: 21, reroll: 18, nudge: 18, fourth: 18, ceiling: 15, bonusfloor: 14, proxy: 14,
+  timelord: 33, phoenix: 9, teleport: 28, charter: 20, runway: 21, reroll: 18, nudge: 18, fourth: 18, ceiling: 15, bonusfloor: 14, proxy: 14,
   globe: 14, freeland: 11, museum: 11, landlord: 11, earlymono: 10, fortress: 10, copycat: 9, immune: 9, ribbon: 9, worldbank: 8, materials: 10,
   autobuild: 8, jury: 7, insurance: 7, doublecheck: 7, freepass: 7, punctual: 7, agency: 7, suburb: 7, alley: 7, revenge: 7, skyline: 7,
   stampfan: 6, courier: 6, capital: 6, hunter: 6, salary: 6, tip: 6, hub: 5, district: 5, investor: 5, grouptour: 5, swap: 5, sturdy: 5,
@@ -243,7 +243,12 @@ export function decide(s: GameState, rnd: Rand, randomAug = false): Action {
       if (passCount(p) > 0 && (t.amount >= 50 || t.amount > p.cash)) return { t: 'toll', how: 'pass' };
       return { t: 'toll', how: 'pay' };
     }
-    case 'debt': return { t: 'sell', tile: cheapest(s, seat) };
+    case 'debt': {
+      // 기한 안에 넉넉히 밟힐 만큼 땅과 상대가 많으면 팔지 않고 되살아나기를 노린다
+      const foes = s.players.filter((q, i) => i !== seat && q.alive).length;
+      if (flag(p, 'phoenix') && foes * AUG.ghostRounds * owned(s, seat).length / SIZE >= AUG.ghostHits * 1.5) return { t: 'fall' };
+      return { t: 'sell', tile: cheapest(s, seat) };
+    }
     case 'askTakeover': {
       const cost = takeoverCost(s, seat, t.tile);
       const r = BOARD[t.tile].region;

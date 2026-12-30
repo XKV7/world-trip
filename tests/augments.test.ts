@@ -425,6 +425,7 @@ describe('증강 전설', () => {
       }
       expect([g.got('toll'), g.got('takeover')]).toEqual([0, 0]);
       expect(g.p[0]).toMatchObject({ alive: true, ghostUntil: 0, out: 0, augs: ['phoenix'] });
+      expect(g.got('comeback', 0)).toBe(Math.round(AUG.ghostCash * inflation(g.s.round)));
       expect([g.s.owner[T('하노이')], g.s.lvl[T('하노이')], g.has('comeback').length]).toEqual([0, 3, 1]);
       expect(tollOf(g.s, T('하노이'))).toBeGreaterThan(0);
     }
@@ -453,6 +454,19 @@ describe('증강 전설', () => {
       expect(e.has('ghostEnd')).toHaveLength(1);
       expect(e.s.over?.winners ?? null).toEqual(n === 2 ? [1] : null);
     }
+  });
+  vit('기사회생이 있으면 땅을 팔지 않고 바로 파산할 수 있다', () => {
+    const s = withAug('phoenix', 3);
+    s.players[0].cash = 100;
+    for (const t of ['하노이', '파리', '런던', '도쿄']) own(s, 0, t, 3);
+    own(s, 1, '서울', 4);
+    const g = play(s).land(T('서울'));
+    expect([g.k, g.legal().some((a) => a.t === 'fall')]).toEqual(['debt', true]);
+    g.do({ t: 'fall' });
+    expect(g.p[0]).toMatchObject({ alive: false, cash: 0 });
+    expect([g.p[1].cash, g.s.lvl[T('도쿄')], g.s.cur]).toEqual([1100, 3, 1]);
+    s.players[0].augs = [];
+    expect(play(s).land(T('서울')).legal().some((a) => a.t === 'fall')).toBe(false);
   });
   vit('땅이 하나도 없으면 기사회생을 기다리지 않는다', () => {
     const s = withAug('phoenix');

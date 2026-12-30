@@ -335,7 +335,9 @@ export class Prompt {
   private debt(amount: number): void {
     const s = this.s;
     const p = s.players[s.cur];
-    const rows = legalActions(s).map((a) => (a as Of<'sell'>).tile);
+    const all = legalActions(s);
+    const rows = all.flatMap((a) => (a.t === 'sell' ? [a.tile] : []));
+    const fall = all.some((a) => a.t === 'fall');
     const list = h('div', { class: 'lots sell' }, rows.map((t) => {
       const l = s.lvl[t];
       return h('button', { type: 'button', class: 'lot', onclick: () => this.act({ t: 'sell', tile: t }) },
@@ -344,7 +346,8 @@ export class Prompt {
         h('small', {}, BOARD[t].kind === 'city' ? (l ? `${LEVELS[l]} 팔기` : '땅 팔기') : '교통 팔기'),
         h('small', { class: 'toll' }, `지금 통행료 ${tollOf(s, t)}`));
     }));
-    this.ticket(`${won(amount - p.cash)}이 모자란다`, `낼 돈 ${won(amount)} · 현금 ${won(p.cash)}. 팔 것을 고른다`, [], -1, list);
+    this.ticket(`${won(amount - p.cash)}이 모자란다`, `낼 돈 ${won(amount)} · 현금 ${won(p.cash)}. 팔 것을 고른다`,
+      fall ? [this.choice(`팔지 않고 파산하기 (${AUG_BY_ID.phoenix.name})`, `땅은 ${AUG.ghostRounds}라운드 동안 남는다. ${AUG.ghostHits}번 밟히면 되살아난다`, () => this.act({ t: 'fall' }), 'slim')] : [], -1, list);
   }
 
   // ───────────── 증강 ─────────────

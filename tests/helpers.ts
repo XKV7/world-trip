@@ -1,4 +1,5 @@
 import type { AugId } from '../src/data/augments';
+import { BAL } from '../src/data/balance';
 import { tileByName } from '../src/data/board';
 import type { DisruptId } from '../src/data/disrupts';
 import { clone } from '../src/engine/calc';
@@ -7,6 +8,9 @@ import { int } from '../src/engine/rng';
 import type { Action, Ev, EvKind, EvOf, GameState, MoneyWhy } from '../src/engine/types';
 
 export const T = tileByName;
+/** 물가 100%일 때 서울(땅값 80)의 단계별 통행료 */
+export const SEOUL = BAL.toll.map((m) => Math.round(80 * m));
+export const [S0, S1, S2, S3, S4] = SEOUL;
 
 /** 1라운드 0번 자리의 굴리기 직전. 현금 1000, 증강 없음 */
 export function mk(players = 2, cash = 1000): GameState {

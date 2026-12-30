@@ -28,13 +28,13 @@ export const BAL = {
   /** 단계별 추가 건설비 (땅값 배수): 별장, 빌딩, 호텔, 랜드마크 */
   build: [0, 0.5, 0.8, 1.2, 1.5],
   /** 단계별 통행료 (땅값 배수): 땅, 별장, 빌딩, 호텔, 랜드마크 */
-  toll: [0.3, 1, 2, 3.2, 5],
+  toll: [0.3, 0.6, 1.05, 1.65, 2.5],
   monopoly: 2,
   monopolyNeed: 3,
   transportToll: [0, 6, 14, 28, 50],
-  inflationFrom: 20,
-  inflationEvery: 10,
-  inflationStep: 0.25,
+  inflationFrom: 5,
+  inflationEvery: 5,
+  inflationStep: 0.3,
   lateAfter: 60,
   lateGrow: 1.15,
   takeover: 2,

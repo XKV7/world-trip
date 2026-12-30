@@ -13,7 +13,7 @@ import type { Stage } from '../view/stage';
 import { h, won } from './dom';
 import { type Hud } from './hud';
 import { sound } from './sound';
-import { josa, LEVELS, logLine, NOTICE, QUIET } from './text';
+import { inflationRises, inflationText, josa, LEVELS, logLine, NOTICE, QUIET } from './text';
 
 const EXTRA = { match: '같은 눈 3개', nonstop: AUG_BY_ID.nonstop.name, twice: AUG_BY_ID.timelord.name } as const;
 
@@ -63,7 +63,9 @@ export class Director {
       case 'round':
         fx.snow = false;
         board.syncDark(ev.view);
+        this.hud.sync(ev.view); // 안내와 위쪽 숫자가 같이 바뀌게
         if (ev.round === 1) await this.show('이번 판 차례', ev.view.order.map((i) => this.name(i)).join(' → '), 1400);
+        if (inflationRises(ev.round)) await this.show('물가 상승!', inflationText(ev.round), 1000);
         break;
       case 'turn': {
         this.clearSum();

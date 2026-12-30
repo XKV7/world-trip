@@ -4,6 +4,7 @@ import { BOARD, REGIONS } from '../data/board';
 import { DISRUPTS, NEWS } from '../data/disrupts';
 import { KEY_BY_ID } from '../data/keys';
 import { KEY_NAME } from '../data/names';
+import { inflation } from '../engine/calc';
 import type { Ev, MoneyWhy, NoticeCode } from '../engine/types';
 import { won } from './dom';
 
@@ -58,10 +59,17 @@ export const NOTICE: Readonly<Record<NoticeCode, string>> = {
 /** 너무 잦아서 기록에만 남기는 안내 */
 export const QUIET: ReadonlySet<NoticeCode> = new Set(['takeoverCash', 'transportNoTakeover', 'noTakeover', 'maxed']);
 
+/** 물가 안내를 띄울 라운드. 매 라운드 오르는 뒷부분은 시작할 때 한 번만 알린다. */
+export const inflationRises = (r: number): boolean => r <= BAL.lateAfter + 1 && inflation(r) > inflation(r - 1);
+export const inflationText = (r: number): string =>
+  `통행료가 처음의 ${Math.round(inflation(r) * 100)}%` + (r > BAL.lateAfter ? `, 이제 라운드마다 ${Math.round((BAL.lateGrow - 1) * 100)}%씩 오른다` : '');
+
 export function logLine(ev: Ev, name: (seat: number) => string): string | null {
   const N = 'seat' in ev && ev.seat >= 0 ? name(ev.seat) : '';
   switch (ev.e) {
-    case 'round': return ev.round === 1 ? `차례: ${ev.view.order.map(name).join(' → ')}` : null;
+    case 'round':
+      if (ev.round === 1) return `차례: ${ev.view.order.map(name).join(' → ')}`;
+      return inflationRises(ev.round) ? `물가 상승: ${inflationText(ev.round)}` : null;
     case 'news': return `세계 뉴스: ${ev.region >= 0 ? REGIONS[ev.region] + ' ' : ''}${NEWS[ev.id].name}`;
     case 'diceDone': return `${N} 주사위 ${ev.dice.join('+')}${ev.sum !== ev.dice.reduce((a, b) => a + b, 0) ? ' 보정' : ''} = ${ev.moves ? ev.steps : ev.sum}`;
     case 'pass': return ev.exact ? `${josa(N, '이/가')} 출발에 정확히 도착` : `${josa(N, '이/가')} 출발을 지났다`;

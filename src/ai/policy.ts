@@ -1,5 +1,5 @@
 /** 보통 AI. 난수와 상태만 보고 합법 행동 하나를 고른다. 어려움 AI의 모의 실행에도 쓰이므로 빨라야 한다. */
-import { AUG_BY_ID, type AugId } from '../data/augments';
+import type { AugId } from '../data/augments';
 import { BAL } from '../data/balance';
 import { BOARD, CITIES, REGION_TILES, SIZE } from '../data/board';
 import type { DisruptId } from '../data/disrupts';
@@ -15,13 +15,18 @@ import type { Action, GameState } from '../engine/types';
 export type Rand = () => number;
 const RESERVE = 35;
 
-/** 같은 등급 안에서의 선호. 획득 시 승률 측정(docs/BALANCE.md)을 참고했다. */
-const LIKE: Partial<Record<AugId, number>> = {
-  materials: 4, landlord: 5, emergency: 4, regular: 3, freepass: 3, escape: 0, punctual: 0, doublecheck: 0, raiser: 0,
-  autobuild: 6, attraction: 3, investor: 3, reroll: 3, runway: 1, negotiator: 2, nudge: 4, hunter: 3,
-  earlymono: 6, landmark: 5, revive: 6, freeland: 3, teleport: 5, fourth: 4, nonstop: 3, proxy: 5, editor: 0, jury: 0, coown: 2,
-  capital: 5, globe: 4, agency: 4, copycat: 4, vip: 1, underdog: 4, plusone: 2, buzz: 3, tollgate: 0, swap: 3,
-  timelord: 9, villa: 2, transit: 1, island: 1, subscriber: 2, saboteur: 1,
+/**
+ * 증강의 세기. 쥐여 줬을 때 승률이 오른 폭(%p)에 4를 더한 값이다. docs/BALANCE.md의 등급 재심사 측정값이고,
+ * 철옹성만은 사람이 해 본 느낌을 따라 올렸다 (AI끼리는 인수를 덜 해서 낮게 나온다).
+ */
+const POWER: Record<AugId, number> = {
+  timelord: 24, teleport: 16, fourth: 16, nudge: 16, runway: 15, proxy: 15, reroll: 14, globe: 12, earlymono: 10,
+  copycat: 10, landlord: 10, fortress: 10, freeland: 8, immune: 8, jury: 7, materials: 6, punctual: 6, autobuild: 6,
+  revenge: 6, revive: 6, agency: 5, freepass: 5, salary: 5, hunter: 5, insurance: 5, alley: 5, district: 5, vip: 5,
+  underdog: 5, investor: 4, doublecheck: 4, swap: 4, landmark: 4, longhaul: 4, shorthaul: 4, capital: 4, regular: 3,
+  attraction: 3, subscriber: 3, nonstop: 2, smuggler: 2, emergency: 2, plusone: 2, editor: 2, buzz: 2, taxfree: 2,
+  negotiator: 2, premium: 2, raiser: 2, tollgate: 2, coown: 2, transit: 2, used: 2, tycoon: 2, escape: 1, island: 1,
+  saboteur: 1, miner: 1, villa: 1, meal: 1, chain: 1,
 };
 
 /** 이 칸에 도착했을 때의 대략적인 이득(만) */
@@ -205,7 +210,7 @@ export function decide(s: GameState, rnd: Rand, randomAug = false): Action {
       let best = 0;
       let v = -1;
       t.choices.forEach((id, i) => {
-        const x = AUG_BY_ID[id].tier * 5 + (LIKE[id] ?? 2) + rnd();
+        const x = POWER[id] + rnd();
         if (x > v) { v = x; best = i; }
       });
       return { t: 'aug', i: best };

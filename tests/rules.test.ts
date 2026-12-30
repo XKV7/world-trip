@@ -27,18 +27,18 @@ describe('경제', () => {
   it('통행료 단계와 독점, 교통', () => {
     const s = mk();
     const seoul = own(s, 0, '서울');
-    expect([0, 1, 2, 3, 4].map((l) => tollOf(s, seoul, 0, l))).toEqual([24, 48, 84, 132, 200]);
+    expect([0, 1, 2, 3, 4].map((l) => tollOf(s, seoul, 0, l))).toEqual([24, 60, 116, 184, 280]);
     own(s, 0, '도쿄'); own(s, 0, '상하이');
     expect(tollOf(s, seoul)).toBe(48);
     const tr = ['고속열차', '크루즈', '여객기', '우주왕복선'].map((n) => { own(s, 1, n); return tollOf(s, T(n)); });
     expect(tr).toEqual([6, 14, 28, 50]);
   });
-  it('물가: 5라운드부터 5라운드마다 30%p, 60 뒤로 매 라운드 1.15배', () => {
-    expect([1, 4, 5, 9, 10].map(inflation)).toEqual([1, 1, 1.3, 1.3, 1.6]);
-    expect(inflation(59)).toBeCloseTo(4.3);
-    expect(inflation(60)).toBeCloseTo(4.6);
-    expect(inflation(61)).toBeCloseTo(4.6 * 1.15);
-    expect(inflation(70)).toBeCloseTo(5.2 * 1.15 ** 10);
+  it('물가: 5라운드부터 5라운드마다 15%p, 60 뒤로 매 라운드 1.15배', () => {
+    expect([1, 4, 5, 9, 10].map(inflation)).toEqual([1, 1, 1.15, 1.15, 1.3]);
+    expect(inflation(59)).toBeCloseTo(2.65);
+    expect(inflation(60)).toBeCloseTo(2.8);
+    expect(inflation(61)).toBeCloseTo(2.8 * 1.15);
+    expect(inflation(70)).toBeCloseTo(3.1 * 1.15 ** 10);
   });
   it('반올림 규칙', () => {
     expect([round(2.5), round(2.49), round(-0.5)]).toEqual([3, 2, 0]);
@@ -48,8 +48,8 @@ describe('경제', () => {
     const s = mk(); aug(s, 0, 'landlord');
     ['하노이', '프놈펜', '마닐라'].forEach((n) => own(s, 0, n));
     s.festival = 0; s.round = 20;
-    // 6×0.3=1.8→2, ×2, ×1.35, ×2, ×2.2 = 23.76 → 24
-    expect(tollOf(s, T('하노이'))).toBe(24);
+    // 6×0.3=1.8→2, ×2, ×1.35, ×2, ×1.6 = 17.28 → 17
+    expect(tollOf(s, T('하노이'))).toBe(17);
   });
   it('빈 도시를 사면서 바로 호텔까지, 살 돈만큼만', () => {
     const g = play(mk()).land(T('서울'));
@@ -71,7 +71,7 @@ describe('경제', () => {
   it('인수: 가치의 2배, 호텔 이상과 교통은 불가', () => {
     const s = mk(); own(s, 1, '서울', 2);
     const g = play(s).land(T('서울')).do({ t: 'takeover' });
-    expect(g.p[0].cash).toBe(1000 - S2 - (80 + 40 + 64) * 2);
+    expect(g.p[0].cash).toBe(1000 - S2 + Math.round(S2 * BAL.comfortRate) - (80 + 40 + 64) * 2);
     expect(g.s.owner[T('서울')]).toBe(0);
     expect(g.s.lvl[T('서울')]).toBe(2);
     const h = mk(); own(h, 1, '서울', 3);
@@ -479,16 +479,16 @@ describe('차례', () => {
 
 describe('빚과 파산', () => {
   it('현금이 모자랄 때만 매각을 고르고, 낼 수 있으면 멈춘다', () => {
-    const s = mk(2, 20); own(s, 1, '서울', 2); own(s, 1, '도쿄'); aug(s, 1, 'district'); own(s, 0, '파리', 3); own(s, 0, '하노이');
+    const s = mk(2, 20); own(s, 1, '서울', 2); own(s, 0, '파리', 3); own(s, 0, '하노이');
     const g = play(s);
     expect(g.legal().some((a) => a.t === 'sell')).toBe(false); // 자발적 매각 없음
     g.land(T('서울'));
     expect(g.k).toBe('debt');
     expect(g.legal()).toEqual([{ t: 'sell', tile: T('하노이') }, { t: 'sell', tile: T('파리') }]);
     g.do({ t: 'sell', tile: T('파리') }).do({ t: 'sell', tile: T('파리') });
-    expect(g.k).toBe('debt'); // 20+39+26 = 85 < 118 (84의 1.4배)
+    expect(g.k).toBe('debt'); // 20+39+26 = 85 < 116
     g.do({ t: 'sell', tile: T('파리') }).do({ t: 'sell', tile: T('파리') });
-    expect(g.p[0].cash).toBe(20 + 39 + 26 + 16 + 33 - 118 + 12); // 위로금 10%
+    expect(g.p[0].cash).toBe(20 + 39 + 26 + 16 + 33 - S2 + 12); // 위로금 10%
   });
   it('파산: 전 재산은 채권자에게, 땅은 빈 땅, 장치는 사라짐', () => {
     const s = mk(3, 10); own(s, 1, '서울', 3); const m = own(s, 0, '파리', 2);

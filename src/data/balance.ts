@@ -1,7 +1,6 @@
 /** 밸런스 숫자. 조정은 여기서만 한다. (변경 기록: docs/BALANCE.md) */
 export const BAL = {
   startCash: { 2: 300, 3: 260, 4: 220 } as Record<number, number>,
-  seatBonus: 15,
   salary: 25,
   /** 단계별 추가 건설비 (땅값 배수): 별장, 빌딩, 호텔, 랜드마크 */
   build: [0, 0.5, 0.8, 1.2, 1.5],

@@ -18,10 +18,10 @@ const trap = (id: string, name: string, f: () => void): void => { testedCards.ad
 const idle = (s: GameState): GameState => { const g = play(s); return g.land(13).s; };
 
 describe('경제', () => {
-  it('시작 자금과 뒤 순서 보정', () => {
+  it('시작 자금은 자리와 상관없이 같다', () => {
     for (const [n, c] of [[2, 300], [3, 260], [4, 220]]) {
       const s = newGame({ players: n, mode: 'r30', seed: 3 });
-      expect(s.players.map((p) => p.cash)).toEqual(Array.from({ length: n }, (_, i) => c + 15 * i));
+      expect(s.players.map((p) => p.cash)).toEqual(new Array(n).fill(c));
     }
   });
   it('통행료 단계와 독점, 교통', () => {

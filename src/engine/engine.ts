@@ -31,8 +31,8 @@ export function newGame(o: NewGame): GameState {
   const n = o.players;
   const s: GameState = {
     v: 1, mode: o.mode, rng: o.seed | 0, round: 0, cur: 0, turns: 0,
-    players: Array.from({ length: n }, (_, i): Player => ({
-      cash: BAL.startCash[n] + BAL.seatBonus * i, pos: 0, alive: true, laps: 0, jailed: false, jailTries: 0,
+    players: Array.from({ length: n }, (): Player => ({
+      cash: BAL.startCash[n], pos: 0, alive: true, laps: 0, jailed: false, jailTries: 0,
       space: false, seized: false, extra: false, augs: [], banned: [], cards: [], held: [], passes: 0,
       teleportAt: 0, proxyAt: 0, nudgeAt: 0, rerollAt: 0, fourthAt: 0, co: -1, cap: -1, swap: false, out: 0,
     })),

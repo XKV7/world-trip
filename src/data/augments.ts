@@ -106,6 +106,7 @@ const prism = def([
 /** 바퀴 수와 상관없이 아주 드물게만 나온다 (BAL.legendOdds) */
 const legend = def([
   ['timelord', '시간 여행자', `라운드마다 한 턴 더 하고, 월급이 ${AUG.timeSalary}배.`],
+  ['phoenix', '기사회생', `파산해도 ${AUG.ghostRounds}라운드 동안 땅과 건물이 남는다. (통행료는 없다) 그 안에 상대가 내 땅을 ${AUG.ghostHits}번 밟으면 모두 갖고 되살아난다.`],
 ], 3);
 
 export type AugId = (typeof silver)[number]['id'] | (typeof gold)[number]['id'] | (typeof prism)[number]['id'] | (typeof legend)[number]['id'];

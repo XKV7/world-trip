@@ -123,6 +123,7 @@ const FLAGS = {
   proxy: 'proxy',
   editor: 'editor',
   revive: 'revive',
+  phoenix: 'phoenix',
   autobuild: 'autobuild',
   coown: 'coown',
   transit: 'transit',

@@ -2,7 +2,7 @@ import { afterAll, describe, expect, it as vit } from 'vitest';
 import { AUG_BY_ID, AUGMENTS, type AugId } from '../src/data/augments';
 import { AUG, BAL } from '../src/data/balance';
 import { BOARD, FUND, JAIL, REGION_TILES, SPACE } from '../src/data/board';
-import { buildCost, clone, hasMonopoly, inflation, landCost, sellGain, takeoverCost, tollFor, tollOf, upgrade, visitCash } from '../src/engine/calc';
+import { buildCost, clone, hasMonopoly, inflation, landCost, sellGain, takeoverCost, tollFor, tollOf, swapTargets, upgrade, visitCash } from '../src/engine/calc';
 import { cardTargets, applyFast, newGame } from '../src/engine/engine';
 import { decide } from '../src/ai/policy';
 import { seeded } from '../src/ai/rand';
@@ -395,6 +395,70 @@ describe('증강 전설', () => {
     expect(g.s.cur).toBe(1); // 라운드마다 한 번뿐
     g.land(T('파리')).do({ t: 'pass' });
     expect([g.s.cur, g.s.round, g.p[0].twiceAt]).toEqual([0, 2, 1]); // 다음 라운드에 다시 쓸 수 있다
+  });
+  /** 0번이 서울 통행료를 못 내고 파산한 직후 */
+  const broke = (players: number): Play => {
+    const s = withAug('phoenix', players, 1000);
+    s.mode = 'last';
+    s.players[0].cash = 5;
+    own(s, 0, '하노이', 3); own(s, 0, '파리'); own(s, 0, '크루즈'); own(s, 1, '서울', 4);
+    return play(s).land(T('서울'));
+  };
+  /** 1번이 이 칸을 밟는다 */
+  const visit = (g: Play, tile: number): Play => {
+    g.s.cur = 1;
+    g.s.stack = [{ k: 'endTurn' }, { k: 'askTurn' }];
+    g.land(tile);
+    return g.k === 'askAug' ? g.do({ t: 'aug', i: 0 }) : g;
+  };
+  it('phoenix', () => {
+    for (const n of [2, 3]) {
+      const g = broke(n);
+      expect(g.s.over).toBeNull(); // 한 명만 남아도 기다린다
+      expect(g.p[0]).toMatchObject({ alive: false, cash: 0, ghostUntil: 1 + AUG.ghostRounds });
+      expect(g.p[1].cash).toBe(1005); // 채권자는 현금만 받는다
+      expect([g.s.owner[T('하노이')], g.s.lvl[T('하노이')], tollOf(g.s, T('하노이'))]).toEqual([0, 3, 0]);
+      for (const t of ['하노이', '파리', '크루즈']) {
+        expect(g.p[0].alive).toBe(false);
+        visit(g, T(t));
+        expect(g.k).not.toBe('askTakeover');
+      }
+      expect([g.got('toll'), g.got('takeover')]).toEqual([0, 0]);
+      expect(g.p[0]).toMatchObject({ alive: true, ghostUntil: 0, out: 0, augs: ['phoenix'] });
+      expect([g.s.owner[T('하노이')], g.s.lvl[T('하노이')], g.has('comeback').length]).toEqual([0, 3, 1]);
+      expect(tollOf(g.s, T('하노이'))).toBeGreaterThan(0);
+    }
+  });
+  vit('기사회생을 기다리는 동안 땅은 카드, 지진, 맞교환이 건드리지 못한다', () => {
+    const g = broke(3);
+    const s = g.s;
+    s.cur = 1;
+    for (const c of ['typhoon', 'blackout'] as const) expect(cardTargets(s, c).some((a) => a.t === 'card' && a.tile === T('하노이'))).toBe(false);
+    expect(swapTargets(s, 1).take).toEqual([]);
+    s.stack = [{ k: 'endTurn' }, { k: 'askNews', seat: 1, cands: [{ id: 'quake', region: region('하노이') }] }];
+    expect(play(s).do({ t: 'news', i: 0 }).s.lvl[T('하노이')]).toBe(3);
+  });
+  vit('기한 안에 세 번 밟히지 않으면 땅이 사라지고, 한 명만 남았으면 끝난다', () => {
+    for (const n of [2, 3]) {
+      const g = broke(n);
+      const last = g.p[0].ghostUntil;
+      const next = (round: number): Play => {
+        const s = clone(g.s);
+        s.round = round; s.cur = s.order[n - 1]; s.stack = [{ k: 'endTurn' }, { k: 'askTurn' }];
+        return play(s).land(20);
+      };
+      expect(next(last - 1).s.owner[T('하노이')]).toBe(0);
+      const e = next(last);
+      expect(e.s.owner[T('하노이')]).toBe(-1);
+      expect(e.has('ghostEnd')).toHaveLength(1);
+      expect(e.s.over?.winners ?? null).toEqual(n === 2 ? [1] : null);
+    }
+  });
+  vit('땅이 하나도 없으면 기사회생을 기다리지 않는다', () => {
+    const s = withAug('phoenix');
+    s.players[0].cash = 5;
+    own(s, 1, '서울', 4);
+    expect(play(s).land(T('서울')).s.over?.winners).toEqual([1]);
   });
 });
 

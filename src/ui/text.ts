@@ -1,5 +1,5 @@
 import { AUG_BY_ID } from '../data/augments';
-import { BAL } from '../data/balance';
+import { AUG, BAL } from '../data/balance';
 import { BOARD, REGIONS } from '../data/board';
 import { DISRUPTS, NEWS } from '../data/disrupts';
 import { KEY_BY_ID } from '../data/keys';
@@ -88,6 +88,7 @@ export function logLine(ev: Ev, name: (seat: number) => string): string | null {
     case 'toll':
       if (ev.how === 'dark') return `${BOARD[ev.tile].name} 정전, 통행료 없음`;
       if (ev.how === 'strike') return `${BOARD[ev.tile].name} 파업, 통행료 없음`;
+      if (ev.how === 'ghost') return `${josa(N, '이/가')} 파산한 ${name(ev.owner)}의 ${josa(BOARD[ev.tile].name, '을/를')} 밟았다 (기사회생 ${Math.min(AUG.ghostHits, ev.view.players[ev.owner].ghostHits)}/${AUG.ghostHits})`;
       if (ev.how === 'pass') return `${josa(N, '이/가')} 면제권으로 ${won(ev.amount)}을 아꼈다`;
       if (ev.how === 'proxy') return `은행이 ${N} 대신 ${won(ev.amount)}을 냈다`;
       return `${N} → ${name(ev.owner)} 통행료 ${won(ev.amount)}`;
@@ -108,7 +109,9 @@ export function logLine(ev: Ev, name: (seat: number) => string): string | null {
     case 'cap': return ev.end ? `${josa(BOARD[ev.tile].name, '은/는')} 이제 수도가 아니다` : `${josa(N, '이/가')} ${josa(BOARD[ev.tile].name, '을/를')} 수도로 정했다`;
     case 'swap': return `${josa(N, '이/가')} ${BOARD[ev.give].name}, ${name(ev.from)}의 ${josa(BOARD[ev.tile].name, '을/를')} 맞바꿨다`;
     case 'revive': return `${josa(N, '이/가')} 두 번째 인생을 시작한다`;
-    case 'bankrupt': return `${N} 파산`;
+    case 'bankrupt': return ev.view.players[ev.seat].ghostUntil ? `${N} 파산, ${ev.view.players[ev.seat].ghostUntil}라운드까지 기사회생을 기다린다` : `${N} 파산`;
+    case 'comeback': return `${josa(N, '이/가')} 땅과 건물을 모두 갖고 되살아났다`;
+    case 'ghostEnd': return `${N}, 기사회생 실패. 땅이 사라졌다`;
     case 'notice': return N ? `${N}: ${NOTICE[ev.code]}` : NOTICE[ev.code];
     default: return null;
   }

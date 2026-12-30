@@ -63,15 +63,16 @@ const shuffled = <T>(a: T[], rnd: Rand): T[] => a.map((x) => ({ x, k: rnd() })).
 
 function rollout(s: GameState, me: number, first: Action, until: number, rnd: Rand): number {
   applyFast(s, first);
-  while (!s.over && s.round < until && s.players[me].alive) applyFast(s, decide(s, rnd));
+  while (!s.over && s.round < until && (s.players[me].alive || s.players[me].ghostUntil)) applyFast(s, decide(s, rnd));
   if (s.over) return s.over.winners.includes(me) ? 1.15 : value(s, me) * 0.85;
   return value(s, me);
 }
 function value(s: GameState, me: number): number {
-  if (!s.players[me].alive) return 0;
+  const mine = s.players[me];
+  if (!mine.alive && !mine.ghostUntil) return 0;
   let all = 0;
-  s.players.forEach((p, i) => { if (p.alive) all += assets(s, i); });
-  return all ? assets(s, me) / all : 0;
+  s.players.forEach((p, i) => { if (p.alive || i === me) all += assets(s, i); });
+  return all ? assets(s, me) / all * (mine.alive ? 1 : 0.5) : 0;
 }
 
 export function search(s: GameState, rnd: Rand, b: Budget = HARD): Action {

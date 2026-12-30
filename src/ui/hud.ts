@@ -103,7 +103,7 @@ export class Hud {
         t.value = p.cash;
       }
       t.cash.textContent = won(p.cash);
-      t.asset.textContent = p.alive ? `총 ${assets(s, i).toLocaleString()}` : '파산';
+      t.asset.textContent = p.alive ? `총 ${assets(s, i).toLocaleString()}` : p.ghostUntil ? `부활 ${p.ghostHits}/${AUG.ghostHits} · ${p.ghostUntil}R까지` : '파산';
       t.root.classList.toggle('now', i === s.cur && !s.over);
       t.root.classList.toggle('dead', !p.alive);
       const state = p.jailed ? '갇힘' : p.space ? '비행 예약' : p.seized ? '주사위 1개' : '';
@@ -213,7 +213,7 @@ export class Hud {
     for (const c of p.cards) cards.set(DISRUPTS[c].name, (cards.get(DISRUPTS[c].name) ?? 0) + 1);
     const esc = p.held.filter((x) => x.startsWith('escape')).length;
     this.openSheet(h('span', { class: 'tilehead' }, seatMark(seat), this.seats()[seat].name), [
-      h('p', { class: 'sub' }, p.alive ? `현금 ${won(p.cash)} · 총자산 ${won(assets(s, seat))} · ${p.laps}바퀴 · 여권 도장 ${stampCount(p)}/${REGIONS.length}` : '파산했다'),
+      h('p', { class: 'sub' }, p.alive ? `현금 ${won(p.cash)} · 총자산 ${won(assets(s, seat))} · ${p.laps}바퀴 · 여권 도장 ${stampCount(p)}/${REGIONS.length}` : p.ghostUntil ? `파산했다. ${p.ghostUntil}라운드까지 상대가 내 땅을 ${AUG.ghostHits - p.ghostHits}번 더 밟으면 되살아난다` : '파산했다'),
       h('h3', {}, `증강 ${p.augs.length}/${BAL.maxAugs}`),
       p.augs.length ? h('ul', { class: 'auglist' }, p.augs.map((a: AugId) => augRow(s, seat, a))) : h('p', { class: 'fine' }, '아직 없다'),
       h('h3', {}, `방해 카드 ${p.cards.length}/${handLimit(p)}`),

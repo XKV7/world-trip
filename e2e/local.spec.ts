@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
-import { T, aug, mk, own } from '../tests/helpers';
+import { BOARD, SIZE } from '../src/data/board';
+import { T, aug, mk, own, rig } from '../tests/helpers';
 import { step, untilResult, watch } from './play';
 
 test('여섯 자리로 30라운드 한 판을 버튼만 눌러 끝까지 한다', async ({ page }) => {
@@ -115,5 +116,29 @@ test('복제, 수도 지정, 맞교환을 화면에서 고른다', async ({ page
   expect(r.players[0].augs).toEqual(['capital', 'swap', 'salary']);
   expect(r.players[0].cap).toBe(T('파리'));
   expect([r.owner[T('서울')], r.owner[T('하노이')], r.lvl[T('서울')]]).toEqual([0, 1, 2]);
+  expect(errors).toEqual([]);
+});
+
+test('기사회생: 파산해도 땅이 남고, 세 번째로 밟히면 말이 돌아온다', async ({ page }) => {
+  const errors = watch(page);
+  const s = mk(3, 300);
+  aug(s, 0, 'phoenix');
+  Object.assign(s.players[0], { alive: false, cash: 0, ghostUntil: 8, ghostHits: 2, out: 1 });
+  // 1번이 어디에 서도 0번의 땅이다
+  for (let t = 1; t < SIZE; t++) if (BOARD[t].kind === 'city' || BOARD[t].kind === 'transport') own(s, 0, t, BOARD[t].kind === 'city' ? 2 : 0);
+  s.players[1].pos = T('런던') - 7;
+  s.cur = 1;
+  rig(s, [1, 2, 4]);
+  s.bank = -s.players.reduce((a, p) => a + p.cash, 0);
+  const seats = ['지민', '하나', '코코'].map((name, k) => ({ name, look: [k, k, k + 1, k + 1, k], ai: null, online: true, standIn: false }));
+  await page.addInitScript((v) => { if (!sessionStorage.seeded) { sessionStorage.seeded = '1'; localStorage.setItem('world-trip.save.v1', v); } }, JSON.stringify({ seats, state: s }));
+  await page.goto('/?q=low&speed=100&debug');
+  await page.getByRole('button', { name: /^이어하기/ }).click();
+  await expect(page.locator('.players')).toContainText('부활 2/3 · 8R까지');
+  await page.locator('#roll').click();
+  await expect(page.locator('.players')).not.toContainText('부활', { timeout: 20_000 });
+  await expect(page.locator('.log')).toContainText('지민이 땅과 건물을 모두 갖고 되살아났다');
+  const r = await page.evaluate(() => JSON.parse(localStorage.getItem('world-trip.save.v1')!).state) as typeof s;
+  expect([r.players[0].alive, r.owner[T('런던')], r.lvl[T('런던')], r.players[1].cash]).toEqual([true, 0, 2, 300]);
   expect(errors).toEqual([]);
 });

@@ -134,6 +134,9 @@ export const AUG = {
   globeMult: 1.5,
   agencyCash: 6,
   timeSalary: 2,
+  /** 기사회생: 파산 뒤 땅이 남는 라운드, 되살아나는 데 필요한 상대의 방문 */
+  ghostRounds: 10,
+  ghostHits: 3,
   souvenirCash: 3,
   stampMult: 2,
   visitMult: 2,

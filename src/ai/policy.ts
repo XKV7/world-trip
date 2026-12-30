@@ -20,7 +20,7 @@ const RESERVE = 35;
  * 철옹성만은 사람이 해 본 느낌을 따라 올렸다 (AI끼리는 인수를 덜 해서 낮게 나온다).
  */
 const POWER: Record<AugId, number> = {
-  timelord: 33, teleport: 28, charter: 20, runway: 21, reroll: 18, nudge: 18, fourth: 18, ceiling: 15, bonusfloor: 14, proxy: 14,
+  timelord: 33, phoenix: 4, teleport: 28, charter: 20, runway: 21, reroll: 18, nudge: 18, fourth: 18, ceiling: 15, bonusfloor: 14, proxy: 14,
   globe: 14, freeland: 11, museum: 11, landlord: 11, earlymono: 10, fortress: 10, copycat: 9, immune: 9, ribbon: 9, worldbank: 8, materials: 10,
   autobuild: 8, jury: 7, insurance: 7, doublecheck: 7, freepass: 7, punctual: 7, agency: 7, suburb: 7, alley: 7, revenge: 7, skyline: 7,
   stampfan: 6, courier: 6, capital: 6, hunter: 6, salary: 6, tip: 6, hub: 5, district: 5, investor: 5, grouptour: 5, swap: 5, sturdy: 5,
@@ -50,6 +50,8 @@ export function landingValue(s: GameState, seat: number, tile: number): number {
     default: {
       const o = s.owner[tile];
       if (t.region >= 0 && !(p.stamps & (1 << t.region))) v += BAL.stampCash;
+      // 기사회생을 기다리는 사람을 도와주지 않는다
+      if (o >= 0 && !s.players[o].alive) return v - 20 * (1 + s.players[o].ghostHits);
       if (o >= 0 && o !== seat) {
         const toll = tollFor(s, seat, tile);
         return v - (toll > p.cash ? toll * 1.5 : toll);

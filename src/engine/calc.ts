@@ -26,7 +26,7 @@ export function upgrade(s: GameState): GameState {
   s.buzz ??= {};
   s.order ??= s.players.map((_, i) => i);
   s.feted ??= [];
-  for (const p of s.players) { p.cap ??= -1; p.swap ??= false; p.rerollAt ??= 0; p.stamps ??= 0; p.twiceAt ??= 0; }
+  for (const p of s.players) { p.cap ??= -1; p.swap ??= false; p.rerollAt ??= 0; p.stamps ??= 0; p.twiceAt ??= 0; p.ghostUntil ??= 0; p.ghostHits ??= 0; }
   return s;
 }
 
@@ -69,7 +69,7 @@ export function hasMonopoly(s: GameState, region: number, seat: number, assume =
 
 /** 통행료. owner와 lvl을 주면 "그렇게 된다면"의 값을 돌려준다. */
 export function tollOf(s: GameState, tile: number, owner = s.owner[tile], lvl = s.lvl[tile]): number {
-  if (owner < 0) return 0;
+  if (owner < 0 || !s.players[owner].alive) return 0;
   const t = BOARD[tile];
   const p = s.players[owner];
   let v: number;
@@ -167,9 +167,12 @@ export const owned = (s: GameState, seat: number): number[] => {
   return r;
 };
 
+/** 살아 있는 주인이 있는 칸. 기사회생을 기다리는 땅은 누구도 건드릴 수 없다 */
+export const working = (s: GameState, t: number): boolean => s.owner[t] >= 0 && s.players[s.owner[t]].alive;
+
 /** 공동 명의로 고를 수 있는 상대 도시 */
 export const coTargets = (s: GameState, seat: number): number[] =>
-  CITIES.filter((t) => s.owner[t] >= 0 && s.owner[t] !== seat);
+  CITIES.filter((t) => working(s, t) && s.owner[t] !== seat);
 
 /** 수도로 정할 수 있는 내 도시 */
 export const capTargets = (s: GameState, seat: number): number[] => CITIES.filter((t) => s.owner[t] === seat);
@@ -179,7 +182,7 @@ export function swapTargets(s: GameState, seat: number): { give: number[]; take:
   const free = (t: number): boolean => s.players[s.owner[t]].cap !== t;
   return {
     give: CITIES.filter((t) => s.owner[t] === seat && free(t)),
-    take: CITIES.filter((t) => s.owner[t] >= 0 && s.owner[t] !== seat && s.lvl[t] <= BAL.takeoverMaxLevel && free(t)),
+    take: CITIES.filter((t) => working(s, t) && s.owner[t] !== seat && s.lvl[t] <= BAL.takeoverMaxLevel && free(t)),
   };
 }
 export const canSwap = (s: GameState, seat: number): boolean => {

@@ -1,5 +1,6 @@
 /** 이벤트를 순서대로 보여준다. 판단은 하지 않는다. */
 import { AUG_BY_ID, TIER_NAMES } from '../data/augments';
+import { AUG } from '../data/balance';
 import { BOARD, FUND, REGIONS, REGION_TILES, SIZE } from '../data/board';
 import { DISRUPTS, NEWS } from '../data/disrupts';
 import { KEY_BY_ID } from '../data/keys';
@@ -188,6 +189,10 @@ export class Director {
         break;
       }
       case 'toll': {
+        if (ev.how === 'ghost') {
+          await this.show(`기사회생 ${ev.view.players[ev.owner].ghostHits}/${AUG.ghostHits}`, `파산한 ${this.name(ev.owner)}의 땅, 통행료 없음`, 900, false, ev.owner);
+          break;
+        }
         if (ev.how === 'dark' || ev.how === 'strike') {
           await this.show(ev.how === 'dark' ? '정전 중' : '파업 중', '통행료를 내지 않는다', 700, false, ev.seat);
           break;
@@ -301,9 +306,22 @@ export class Director {
       case 'bankrupt':
         sound.play('broke');
         stage.tokens[ev.seat].play('broke');
-        await this.show('파산', this.name(ev.seat), 1700, true, ev.seat);
+        await this.show('파산', this.name(ev.seat) + (ev.view.players[ev.seat].ghostUntil ? ` · 땅은 ${AUG.ghostRounds}라운드 동안 남는다` : ''), 1700, true, ev.seat);
         board.sync(ev.view);
         stage.tokens[ev.seat].group.visible = false;
+        break;
+      case 'comeback':
+        sound.play('big');
+        stage.tokens[ev.seat].group.visible = true;
+        await fx.light(ev.view.players[ev.seat].pos, '#ffe08a', 700);
+        stage.tokens[ev.seat].play('joy');
+        fx.confetti(0, 0, 60);
+        await this.show('기사회생', `${josa(this.name(ev.seat), '이/가')} 땅과 건물을 모두 갖고 되살아났다`, 1800, true, ev.seat);
+        break;
+      case 'ghostEnd':
+        sound.play('crack');
+        board.sync(ev.view);
+        await this.show('기사회생 실패', `${this.name(ev.seat)}의 땅이 사라졌다`, 1100, false, ev.seat);
         break;
       case 'notice':
         if (ev.seat >= 0 && !QUIET.has(ev.code)) await this.show(NOTICE[ev.code], '', 750, false, ev.seat);

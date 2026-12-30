@@ -41,6 +41,9 @@ export interface Player {
   stamps: number;
   /** 맞교환을 아직 안 썼다 */
   swap: boolean;
+  /** 기사회생을 기다리는 마지막 라운드 (0이면 아님)와 그동안 상대가 내 땅을 밟은 횟수 */
+  ghostUntil: number;
+  ghostHits: number;
   /** 파산한 순서 (0이면 생존) */
   out: number;
 }
@@ -178,7 +181,7 @@ type EvBody =
   | { e: 'buy'; seat: number; tile: number; cost: number }
   | { e: 'level'; seat: number; tile: number; from: number; to: number; why: 'build' | 'auto' | 'typhoon' | 'quake' }
   | { e: 'monopoly'; seat: number; region: number }
-  | { e: 'toll'; seat: number; owner: number; tile: number; amount: number; how: 'pay' | 'pass' | 'proxy' | 'dark' | 'strike' }
+  | { e: 'toll'; seat: number; owner: number; tile: number; amount: number; how: 'pay' | 'pass' | 'proxy' | 'dark' | 'strike' | 'ghost' }
   | { e: 'sell'; seat: number; tile: number; from: number; to: number; gain: number }
   | { e: 'takeover'; seat: number; from: number; tile: number; cost: number }
   | { e: 'key'; seat: number; card: string }
@@ -199,6 +202,8 @@ type EvBody =
   | { e: 'swap'; seat: number; from: number; give: number; tile: number }
   | { e: 'revive'; seat: number }
   | { e: 'bankrupt'; seat: number; to: Party }
+  | { e: 'comeback'; seat: number }
+  | { e: 'ghostEnd'; seat: number }
   | { e: 'notice'; seat: number; code: NoticeCode; tile: number }
   | { e: 'over'; ranking: number[]; winners: number[] };
 

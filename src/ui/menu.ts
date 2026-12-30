@@ -1,4 +1,4 @@
-import { TIER_NAMES } from '../data/augments';
+import { AUG_BY_ID, TIER_NAMES } from '../data/augments';
 import { BAL } from '../data/balance';
 import type { Stage } from '../view/stage';
 import { btn, h } from './dom';
@@ -49,7 +49,7 @@ export function menuPanel(stage: Stage, changed: () => void, leave: (() => void)
         h('li', {}, '차례는 판마다 무작위로 정한다. 위쪽 이름표가 차례 순서다.'),
         h('li', {}, '주사위 3개가 모두 같으면 한 턴 더. 무인도에서는 2개만 같아도 나온다.'),
         h('li', {}, `${BAL.inflationFrom}라운드부터 ${BAL.inflationEvery}라운드마다 물가가 ${Math.round(BAL.inflationStep * 100)}%씩 올라 통행료가 비싸진다. ${BAL.newsEvery}라운드마다 세계 뉴스가 나온다.`),
-        h('li', {}, `증강 후보는 한 장마다 ${100 / BAL.legendOdds}% 확률로 ${TIER_NAMES[3]} 등급이 나온다.`))),
+        h('li', {}, `증강 후보는 한 장마다 ${100 / BAL.legendOdds}% 확률로 ${TIER_NAMES[3]} 등급이 나온다. 상대가 가진 증강은 나오지 않고, ${AUG_BY_ID.copycat.name}로만 똑같이 가질 수 있다.`))),
     leave ? btn('게임 나가기', () => { close(); leave(); }, 'wide danger') : null,
   ));
   wrap.addEventListener('click', (e) => { if (e.target === wrap) close(); });

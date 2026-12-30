@@ -25,7 +25,7 @@ function check(s: GameState, players: number): string | null {
   if (s.fund < 0) return '기금 음수';
   for (let t = 0; t < SIZE; t++) {
     const o = s.owner[t];
-    if (o >= 0 && !s.players[o].alive) return '파산자의 땅';
+    if (o >= 0 && !s.players[o].alive && !s.players[o].ghostUntil) return '파산자의 땅';
     if (s.lvl[t] < 0 || s.lvl[t] > 4 || (o < 0 && s.lvl[t] > 0)) return '건물 단계 이상';
   }
   const held = s.players.reduce((a, p) => a + p.held.length, 0);
@@ -43,6 +43,7 @@ export function simSuite(players: number): void {
     for (let g = 0; g < 1000; g++) {
       const s = newGame({ players, mode: 'last', seed: g * 104729 + players });
       const rnd = seeded(g);
+      if (g % 3 === 0) s.players[g % players].augs.push('phoenix'); // 드문 전설도 자주 겪게
       while (!s.over) {
         const a = decide(s, rnd, g % 2 === 0);
         if (!legalActions(s).some((x) => sameAction(x, a))) throw new Error(`판 ${g}: AI가 불법 행동 ${JSON.stringify(a)}`);

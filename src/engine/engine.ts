@@ -11,7 +11,7 @@ import {
   assets, buildCost, canSwap, capTargets, cheapest, clone, coTargets, down, handLimit,
   hasMonopoly, heldEscape, heldPass, inflation, isDark, isBehind, owedCtx, landmarkOpen,
   landCost, liquidation, maxLevel, maxRounds, passCount, proxyReady, rank, sellGain, takeoverCost, teleportReady,
-  swapTargets, tollFor, tollOf, stampCount, valueAt, visitCash, fourthReady, nudgeReady, rerollReady,
+  swapTargets, tollFor, tollOf, stampCount, valueAt, working, owned, visitCash, fourthReady, nudgeReady, rerollReady,
 } from './calc';
 import {
   cardsOnGain, cardsOnPass, cardsOnVictim, cashHook, flag, flagAug, fold, foldIds, BEFORE_LANDMARK, NOT_AT_START, passesOnGain, regionsHeld, round,
@@ -34,7 +34,7 @@ export function newGame(o: NewGame): GameState {
     players: Array.from({ length: n }, (): Player => ({
       cash: BAL.startCash[n], pos: 0, alive: true, laps: 0, jailed: false, jailTries: 0,
       space: false, seized: false, extra: false, augs: [], banned: [], cards: [], held: [], passes: 0,
-      teleportAt: 0, twiceAt: 0, proxyAt: 0, nudgeAt: 0, rerollAt: 0, fourthAt: 0, co: -1, cap: -1, stamps: 0, swap: false, out: 0,
+      teleportAt: 0, twiceAt: 0, proxyAt: 0, nudgeAt: 0, rerollAt: 0, fourthAt: 0, co: -1, cap: -1, stamps: 0, swap: false, ghostUntil: 0, ghostHits: 0, out: 0,
     })),
     owner: new Array<number>(SIZE).fill(-1), lvl: new Array<number>(SIZE).fill(0), dark: {}, dev: {}, buzz: {},
     fund: 0, bank: 0, deck: KEYS.map((k) => k.id), used: [], festival: -1, strike: -1, snowRound: -1,
@@ -386,8 +386,8 @@ function gainAug(c: Ctx, seat: number, id: AugId): void {
   }
 }
 
-/** 살아 있는 상대들이 가진 증강 */
-const othersAugs = (s: GameState, seat: number): AugId[] => s.players.flatMap((q, i) => (i !== seat && q.alive ? q.augs : []));
+/** 상대들이 가진 증강. 기사회생을 기다리는 사람도 센다 */
+const othersAugs = (s: GameState, seat: number): AugId[] => s.players.flatMap((q, i) => (i !== seat && (q.alive || q.ghostUntil > 0) ? q.augs : []));
 
 /** 후보에는 내가 가졌거나 써 버린 것, 상대가 가진 것이 나오지 않는다. 상대 것은 복제로만 얻는다 */
 function rollChoices(s: GameState, seat: number, why: AugWhy, not: readonly AugId[]): AugId[] {
@@ -448,23 +448,49 @@ function goBroke(c: Ctx, seat: number, to: Party): void {
     if (below?.k === 'tollPaid') below.amount = paid;
     return;
   }
-  const v = liquidation(s, seat);
-  for (let t = 0; t < SIZE; t++) {
-    if (s.owner[t] !== seat) continue;
-    s.lvl[t] = 0;
-    setOwner(c, t, -1);
+  const ghost = flag(p, 'phoenix') && owned(s, seat).length > 0;
+  if (!ghost) {
+    const v = liquidation(s, seat);
+    clearLand(c, seat);
+    pay(c, 'bank', seat, v, 'sell');
   }
-  pay(c, 'bank', seat, v, 'sell');
   pay(c, seat, to, p.cash, 'bankrupt');
   for (const k of Object.keys(s.dev)) if (s.dev[k].seat === seat) delete s.dev[k];
   s.used.push(...p.held);
   Object.assign(p, {
-    alive: false, jailed: false, space: false, seized: false, extra: false, held: [], cards: [], passes: 0, co: -1, cap: -1, swap: false,
-    out: 1 + s.players.filter((q) => !q.alive).length,
+    alive: false, jailed: false, space: false, seized: false, extra: false, held: [], cards: [], passes: 0,
+    ghostUntil: ghost ? s.round + AUG.ghostRounds : 0, ghostHits: 0,
+    out: 1 + Math.max(...s.players.map((q) => q.out)),
   });
+  if (!ghost) forget(p);
   emit(c, { e: 'bankrupt', seat, to });
-  if (s.players.filter((q) => q.alive).length <= 1) finish(c);
+  if (decided(s)) finish(c);
   else if (seat === s.cur) s.stack = [{ k: 'endTurn' }];
+}
+
+const forget = (p: Player): void => { Object.assign(p, { co: -1, cap: -1, swap: false }); };
+
+function clearLand(c: Ctx, seat: number): void {
+  for (const t of owned(c.s, seat)) {
+    c.s.lvl[t] = 0;
+    setOwner(c, t, -1);
+  }
+}
+
+/** 한 명만 남았고 되살아날 사람도 없는가 */
+function decided(s: GameState): boolean {
+  const n = s.players.filter((q) => q.alive).length;
+  return n === 0 || (n === 1 && !s.players.some((q) => q.ghostUntil > 0));
+}
+
+/** 기사회생을 기다리는 사람의 땅을 밟았다. 통행료도 인수도 없다 */
+function hauntedLand(c: Ctx, seat: number, owner: number, tile: number): void {
+  const p = c.s.players[owner];
+  p.ghostHits++;
+  emit(c, { e: 'toll', seat, owner, tile, amount: 0, how: 'ghost' });
+  if (p.ghostHits < AUG.ghostHits) return;
+  Object.assign(p, { alive: true, ghostUntil: 0, ghostHits: 0, out: 0 });
+  emit(c, { e: 'comeback', seat: owner });
 }
 
 function finish(c: Ctx): void {
@@ -649,6 +675,14 @@ function startRound(c: Ctx): void {
     s.stats.assets.push(s.players.map((p, i) => (p.alive ? assets(s, i) : 0)));
   }
   s.round++;
+  s.players.forEach((p, i) => {
+    if (!p.ghostUntil || s.round <= p.ghostUntil) return;
+    p.ghostUntil = 0;
+    clearLand(c, i);
+    forget(p);
+    emit(c, { e: 'ghostEnd', seat: i });
+  });
+  if (decided(s)) { finish(c); return; }
   s.cur = s.order.find((i) => s.players[i].alive)!;
   add(s, 'bank', -BAL.fundDrip);
   add(s, 'fund', BAL.fundDrip);
@@ -673,7 +707,7 @@ function startRound(c: Ctx): void {
 /** 헛소식이 되지 않도록 주인(지진은 건물)이 있는 지역을 먼저 고른다. */
 function newsRegion(s: GameState, needBuilding: boolean): number {
   const all = REGIONS.map((_, i) => i);
-  const live = all.filter((r) => REGION_TILES[r].some((t) => (needBuilding ? s.lvl[t] > 0 : s.owner[t] >= 0)));
+  const live = all.filter((r) => REGION_TILES[r].some((t) => working(s, t) && (!needBuilding || s.lvl[t] > 0)));
   return pick(s, live.length ? live : all);
 }
 
@@ -685,7 +719,7 @@ function doNews(c: Ctx, n: NewsCand): void {
   emit(c, { e: 'news', id: n.id, region: n.region });
   s.players.forEach((p, i) => { if (p.alive) fire(c, i, 'news', null); });
   if (n.id === 'quake') {
-    const hit = REGION_TILES[n.region].filter((t) => s.lvl[t] > 0);
+    const hit = REGION_TILES[n.region].filter((t) => working(s, t) && s.lvl[t] > 0);
     if (!hit.length) notice(c, -1, 'newsNoTarget');
     for (const t of hit) if (flag(s.players[s.owner[t]], 'sturdy')) emit(c, { e: 'augUse', seat: s.owner[t], id: flagAug('sturdy'), tile: t });
     else setLevel(c, s.owner[t], t, s.lvl[t] - 1, 'quake');
@@ -822,7 +856,7 @@ function doMove(c: Ctx, steps: number, mode: MoveMode): void {
       return;
     }
     const o = s.owner[p.pos];
-    if (i < steps && o >= 0 && o !== seat && BOARD[p.pos].kind === 'transport' && flag(s.players[o], 'tollgate')) {
+    if (i < steps && o >= 0 && o !== seat && s.players[o].alive && BOARD[p.pos].kind === 'transport' && flag(s.players[o], 'tollgate')) {
       flush();
       fire(c, o, 'gate', null, p.pos);
     }
@@ -917,6 +951,7 @@ function arriveLand(c: Ctx, tile: number): void {
     else s.stack.push({ k: 'askBuild', tile });
     return;
   }
+  if (!s.players[owner].alive) { hauntedLand(c, seat, owner, tile); return; }
   fire(c, owner, 'stepped', null, tile);
   if (BOARD[tile].kind === 'city') s.stack.push({ k: 'askTakeover', tile });
   else if (flag(p, 'transit')) { notice(c, seat, 'transit', tile); return; }

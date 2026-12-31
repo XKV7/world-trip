@@ -85,7 +85,7 @@ export const AUG = {
   usedRate: 0.75,
   raiser: 1.5,
   chainCards: 2,
-  exactMult: 3,
+  exactMult: 7,
   alleyMax: 20,
   alleyMult: 2,
   doubleKeys: 2,

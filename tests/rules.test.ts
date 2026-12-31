@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
+import { AUG_BY_ID } from '../src/data/augments';
 import { AUG, BAL } from '../src/data/balance';
 import { FUND, JAIL, REGION_TILES, SIZE, SPACE } from '../src/data/board';
 import { DISRUPT_IDS } from '../src/data/disrupts';
 import { KEYS } from '../src/data/keys';
-import { assets, down, inflation, isDark, maxLevel, rank, sellGain, stampCount, tollOf, valueAt } from '../src/engine/calc';
-import { apply, legalActions, matchOf, newGame } from '../src/engine/engine';
+import { assets, clone, down, inflation, isDark, maxLevel, rank, sellGain, stampCount, tierOdds, tierRow, tollOf, valueAt } from '../src/engine/calc';
+import { apply, legalActions, matchOf, newGame, pending } from '../src/engine/engine';
 import { round } from '../src/engine/hooks';
 import type { GameState } from '../src/engine/types';
 import { aug, mk, own, play, region, S1, S2, S3, T } from './helpers';
@@ -537,6 +538,27 @@ describe('빚과 파산', () => {
     const g = play(s).land(T('서울'));
     expect(g.s.over).toEqual({ ranking: [1, 0], winners: [1] });
     expect(g.legal()).toEqual([]);
+  });
+});
+
+describe('증강 등급 확률', () => {
+  it('표시하는 확률은 합이 100이고 실제로 나오는 비율과 같다', () => {
+    const s = mk();
+    for (const [laps, why, vip] of [[0, 'setup', false], [1, 'pass', false], [2, 'lab', false], [9, 'pass', false], [9, 'lab', true]] as const) {
+      const p = s.players[0];
+      p.laps = laps; p.augs = vip ? ['vip'] : [];
+      const odds = tierOdds(tierRow(p, why));
+      expect(odds.reduce((a, b) => a + b, 0)).toBeCloseTo(100);
+      const got = [0, 0, 0, 0];
+      for (let i = 0; i < 1500; i++) {
+        const t: GameState = clone(s);
+        t.rng = i * 7919;
+        t.stack = [{ k: 'endTurn' }, { k: 'askAug', seat: 0, why, choices: ['even'], rerolled: false }];
+        const k = pending(apply(t, { t: 'augReroll' }).state);
+        if (k?.k === 'askAug') k.choices.forEach((a) => got[AUG_BY_ID[a].tier]++);
+      }
+      odds.forEach((v, i) => expect(Math.abs((100 * got[i]) / 4500 - v), `${laps}바퀴 ${i}`).toBeLessThan(3));
+    }
   });
 });
 

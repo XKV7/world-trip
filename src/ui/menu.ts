@@ -1,9 +1,11 @@
 import { AUG_BY_ID, TIER_NAMES } from '../data/augments';
 import { BAL, MODES } from '../data/balance';
 import type { Stage } from '../view/stage';
+import { tierOdds } from '../engine/calc';
 import { btn, h } from './dom';
 import { guessQuality, saveSettings, settings } from './settings';
 import { sound } from './sound';
+import { oddsText } from './text';
 
 /** 설정과 나가기 */
 export function menuPanel(stage: Stage, changed: () => void, leave: (() => void) | null, code = ''): HTMLElement {
@@ -49,7 +51,11 @@ export function menuPanel(stage: Stage, changed: () => void, leave: (() => void)
         h('li', {}, '차례는 판마다 무작위로 정한다. 위쪽 이름표가 차례 순서다.'),
         h('li', {}, '주사위 3개가 모두 같으면 한 턴 더. 무인도에서는 2개만 같아도 나온다.'),
         h('li', {}, `${BAL.inflationFrom}라운드부터 ${BAL.inflationEvery}라운드마다 물가가 ${Math.round(BAL.inflationStep * 100)}%씩 올라 통행료가 비싸진다. ${BAL.newsEvery}라운드마다 세계 뉴스가 나온다. '${MODES.last.name}'는 ${BAL.lateAfter}라운드 뒤로 라운드마다 ${Math.round((BAL.lateGrow - 1) * 100)}%씩 더 오르고, ${MODES.last.rounds}라운드가 지나면 총자산이 가장 많은 사람이 이긴다.`),
-        h('li', {}, `증강 후보는 한 장마다 ${100 / BAL.legendOdds}% 확률로 ${TIER_NAMES[3]} 등급이 나온다. 상대가 가진 증강은 나오지 않고, ${AUG_BY_ID.copycat.name}로만 똑같이 가질 수 있다.`))),
+        h('li', {}, `증강 후보의 등급은 바퀴를 돌수록 좋아진다. (아래 표) 상대가 가진 증강은 나오지 않고, ${AUG_BY_ID.copycat.name}로만 똑같이 가질 수 있다.`)),
+      h('table', { class: 'tolls oddstable' }, h('caption', {}, '증강 후보 한 장의 등급 확률'),
+        h('thead', {}, h('tr', {}, h('th', {}, '출발을 지난 횟수'), TIER_NAMES.map((n) => h('th', {}, n)))),
+        h('tbody', {}, BAL.tiers.map((row, i) => h('tr', {},
+          h('th', {}, i ? `${i}번${i === BAL.tiers.length - 1 ? ' 이상' : ''}` : '시작'), oddsText(tierOdds(row)).map((v) => h('td', {}, v))))))),
     leave ? btn('게임 나가기', () => { close(); leave(); }, 'wide danger') : null,
   ));
   wrap.addEventListener('click', (e) => { if (e.target === wrap) close(); });

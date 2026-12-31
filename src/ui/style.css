@@ -177,6 +177,9 @@ input, select { min-height: 44px; padding: 6px 12px; border: 2px solid var(--lin
 .overlay { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(8, 42, 48, .62); pointer-events: auto; padding: 12px; overflow: auto; }
 .augmodal { display: grid; gap: 16px; justify-items: center; width: 100%; }
 .augmodal > header { display: flex; gap: 12px; align-items: center; color: var(--paper); } .augmodal h2 { font-size: 29px; } .augmodal .mark { width: 34px; height: 34px; }
+.odds { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 6px; font-size: 13px; font-variant-numeric: tabular-nums; } .odds span { color: #cfe3e1; }
+.odds em { white-space: nowrap; font-style: normal; font-weight: 700; padding: 2px 8px; border-radius: 5px; color: var(--ink); background: #d5dee0; } .odds .t1 { background: #f6c651; } .odds .t2 { background: #7fd8c8; } .odds .t3 { background: #dcc8ff; }
+.oddstable caption { text-align: left; font-weight: 650; padding: 8px; } .oddstable thead th:not(:first-child) { text-align: right; } .oddstable th { font-size: 14px; }
 .augcards { display: flex; flex-wrap: wrap; justify-content: center; gap: 18px; perspective: 1100px; }
 .augcard { width: 208px; height: 276px; padding: 0; border: 0; background: none; animation: deal .4s calc(var(--i) * .09s) ease-out backwards; }
 .inner { display: block; position: relative; width: 100%; height: 100%; transform-style: preserve-3d; transition: transform .18s; animation: reveal .55s calc(.25s + var(--i) * .13s) ease-out backwards; }
@@ -247,7 +250,8 @@ input, select { min-height: 44px; padding: 6px 12px; border: 2px solid var(--lin
   .tools .btn { min-height: 44px; padding: 4px 9px; } .tools { gap: 4px; }
   .cams { right: 6px; bottom: auto; top: calc(166px + var(--more, 0px) + var(--safe-t)); flex-direction: column; } .cams .btn { padding: 4px 8px; font-size: 13px; }
   .corner { left: 6px; width: 200px; } .log { max-height: 46px; font-size: 12px; padding: 4px 8px; } .talk { font-size: 13px; }
-  .hud .corner:not(:has(.chat)) { bottom: auto; top: calc(166px + var(--more, 0px) + var(--safe-t)); }
+  /* 배속·메뉴 단추 바로 아래 */
+  .hud .corner:not(:has(.chat)) { bottom: auto; top: calc(206px + var(--more, 0px) + var(--safe-t)); }
   /* 대기실에서는 자리가 없어 방 카드 아래에 놓는다 */
   .home .corner { position: static; width: 100%; } .home:has(.corner) { gap: 8px; }
   .chat:focus-within .talk { max-height: 110px; }
@@ -257,13 +261,13 @@ input, select { min-height: 44px; padding: 6px 12px; border: 2px solid var(--lin
   .lots { flex-wrap: wrap; } .lot { flex: 1 1 30%; min-width: 0; max-width: none; padding: 5px 4px; } .lot strong { font-size: 18px; } .lot small { font-size: 11.5px; } .lots:has(> :nth-child(4)) .lot { flex-basis: 44%; } .lots.sell { max-height: 230px; } .lots.sell .lot { flex: 1 1 44%; }
   .tilepick p { min-width: 0; flex: 1; font-size: 14px; }
   .ticket.turn { grid-template-columns: 1fr auto; gap: 8px; padding-right: 14px; } .ticket.turn .choices { grid-column: 1 / -1; grid-row: 2; max-width: none; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); } .rollbtn { width: 112px; height: 72px; }
-  .banners { top: calc(218px + var(--safe-t)); } .banner.strong { padding: 12px 22px; } .banner.strong b { font-size: 29px; } .dicesum { font-size: 66px; }
+  .banners { top: calc(218px + var(--safe-t)); } .hud:not(:has(.chat)) .banners { top: calc(258px + var(--safe-t)); } .banner.strong { padding: 12px 22px; } .banner.strong b { font-size: 29px; } .dicesum { font-size: 66px; }
   .sheet { left: 6px; right: 6px; top: auto; bottom: 6px; width: auto; max-height: 62%; }
   .overlay { padding: 8px; } .augcards { gap: 8px; flex-direction: column; width: 100%; } .augcard { width: 100%; height: 118px; } .augcards[data-n='5'] .augcard { height: 98px; }
   .front { display: grid; grid-template-columns: auto 1fr; gap: 3px 8px; align-content: center; justify-items: start; text-align: left; padding: 8px 84px 8px 14px; border-top: 0; border-left: 10px solid #b9c7ca; } .t1 .front { border-left-color: #e9ac1f; } .t2 .front { border-left-color: #3fb8a5; } .t3 .front { border-left-color: #8b4fd6; }
   .front b { font-size: 20px; } .front .desc { grid-column: 1 / -1; font-size: 13.5px; } .front .take { position: absolute; right: 10px; top: 50%; width: 64px; margin-top: -22px; height: 44px; line-height: 26px; }
   .front em { align-self: center; }
-  .augmodal h2 { font-size: 23px; } .augmodal { gap: 10px; }
+  .odds { gap: 4px; font-size: 12px; } .odds em { padding: 2px 5px; } .augmodal h2 { font-size: 23px; } .augmodal { gap: 10px; }
   .result { padding: 170px 6px 6px; place-items: end center; } .result .panel { padding: 12px 14px; } .result h2 { font-size: 27px; } .ranks li { padding: 4px 6px; } .ranks li span:last-child { font-size: 12.5px; }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; } }
@@ -314,7 +318,7 @@ body:has(.result) :is(.cams, .log) { display: none; }
   /* 아래는 결과 창, 가운데는 우승한 말이라 채팅을 위로 옮긴다 */
   body:has(.result) .hud .corner { top: calc(56px + var(--safe-t)); bottom: auto; right: 6px; width: auto; } body:has(.result) .talk { max-height: 44px; }
   .result { padding-top: 0; } .result .panel { max-height: 62vh; overflow: auto; overscroll-behavior: contain; }
-  body:not(.peeking):has(.overlay:not([hidden]) .augmodal) :is(.cams, .tools) { visibility: hidden; }
+  body:not(.peeking):has(.overlay:not([hidden]) .augmodal) :is(.cams, .tools, .corner:not(:has(.chat))) { visibility: hidden; }
 }
 .result footer { position: sticky; bottom: -18px; margin: 0 -24px -18px; padding: 8px 24px 14px; background: var(--paper); border-radius: 0 0 14px 14px; }
 @media (max-width: 700px) { .result footer { bottom: -12px; margin: 0 -14px -12px; padding: 6px 14px 10px; } }

@@ -6,11 +6,11 @@ import { DISRUPTS, NEWS, type DisruptId } from '../data/disrupts';
 import { KEY_BY_ID } from '../data/keys';
 import { KEY_NAME } from '../data/names';
 import {
-  buildCost, hasMonopoly, landCost, passCount, sellGain, swapTargets, takeoverCost, teleportReady, tollOf,
+  buildCost, hasMonopoly, landCost, passCount, sellGain, swapTargets, takeoverCost, teleportReady, tierOdds, tierRow, tollOf,
 } from '../engine/calc';
 import { actor, diceCount, legalActions, pending } from '../engine/engine';
 import { fold } from '../engine/hooks';
-import type { Action, GameState, Throw } from '../engine/types';
+import type { Action, AugWhy, GameState, Throw } from '../engine/types';
 import type { Seat } from '../net/session';
 import { REGION_COLORS, SEATS } from '../view/palette';
 import type { Stage } from '../view/stage';
@@ -18,7 +18,7 @@ import { iconOf, iconUrl } from '../view/textures';
 import { btn, h, won } from './dom';
 import { augRow, type Hud, seatMark } from './hud';
 import { sound } from './sound';
-import { josa, LEVELS } from './text';
+import { josa, LEVELS, oddsText } from './text';
 
 type Of<K extends Action['t']> = Extract<Action, { t: K }>;
 
@@ -75,7 +75,7 @@ export class Prompt {
       case 'askTurn': this.turn(); return;
       case 'askSpace': this.tiles('어디로 날아갈까?', legalActions(s).map((a) => (a as Of<'go'>).tile), (tile) => this.act({ t: 'go', tile }), null, '여기로 출발'); return;
       case 'dice': this.dice(t); return;
-      case 'askAug': this.augments(t.choices, t.rerolled, { setup: '시작 증강', pass: '출발 통과 증강', lab: '증강 연구소', copy: '복제할 증강' }[t.why], seat); return;
+      case 'askAug': this.augments(t.choices, t.rerolled, { setup: '시작 증강', pass: '출발 통과 증강', lab: '증강 연구소', copy: '복제할 증강' }[t.why], seat, t.why); return;
       case 'askBuy': {
         const land = landCost(p, t.tile);
         this.lots(t.tile, legalActions(s).filter((a): a is Of<'buy'> => a.t === 'buy').map((a) => a.lvl), (l) => land + buildCost(p, t.tile, 0, l), (lvl) => ({ t: 'buy', lvl }), '살까?', '사지 않기');
@@ -352,7 +352,7 @@ export class Prompt {
   }
 
   // ───────────── 증강 ─────────────
-  private augments(ids: readonly (keyof typeof AUG_BY_ID)[], rerolled: boolean, title: string, seat: number): void {
+  private augments(ids: readonly (keyof typeof AUG_BY_ID)[], rerolled: boolean, title: string, seat: number, why: AugWhy): void {
     const s = this.s;
     const p = s.players[seat];
     const row = h('div', { class: 'augcards', 'data-n': ids.length }, ids.map((id, i) => {
@@ -368,6 +368,7 @@ export class Prompt {
     }, 'ghost peek');
     this.overlay.replaceChildren(h('div', { class: 'augmodal' },
       h('header', {}, seatMark(seat), h('div', {}, h('h2', {}, title), h('p', {}, `${this.name(seat)} · 하나를 고른다 (${p.augs.length}/${BAL.maxAugs})`))),
+      why === 'copy' ? null : h('p', { class: 'odds' }, h('span', {}, '한 장마다'), oddsText(tierOdds(tierRow(p, why))).map((v, t) => h('em', { class: `t${t}` }, `${TIER_NAMES[t]} ${why === 'setup' && v === '0%' ? '1바퀴부터' : v}`))),
       row,
       p.augs.length ? h('details', { class: 'mine' }, h('summary', {}, `가진 증강 ${p.augs.length}개`), h('ul', { class: 'auglist' }, p.augs.map((a) => augRow(s, seat, a)))) : null,
       h('footer', {}, rerolled ? null : btn('다시 뽑기 (한 번)', () => this.act({ t: 'augReroll' }), 'ghost'), peek)));

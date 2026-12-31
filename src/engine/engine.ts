@@ -10,7 +10,7 @@ import { KEY_BY_ID, KEYS } from '../data/keys';
 import {
   assets, buildCost, buildTop, canSwap, capTargets, cheapest, clone, coTargets, down, handLimit,
   hasMonopoly, heldEscape, heldPass, inflation, isDark, isBehind, owedCtx,
-  landCost, liquidation, maxLevel, maxRounds, passCount, proxyReady, rank, sellGain, takeoverCost, teleportReady,
+  landCost, liquidation, maxLevel, maxRounds, passCount, proxyReady, rank, sellGain, takeoverCost, teleportReady, tierRow,
   swapTargets, tollFor, tollOf, stampCount, valueAt, working, owned, visitCash, fourthReady, nudgeReady, rerollReady,
 } from './calc';
 import {
@@ -411,7 +411,7 @@ const othersAugs = (s: GameState, seat: number): AugId[] => s.players.flatMap((q
 /** 후보에는 내가 가졌거나 써 버린 것, 상대가 가진 것이 나오지 않는다. 상대 것은 복제로만 얻는다 */
 function rollChoices(s: GameState, seat: number, why: AugWhy, not: readonly AugId[]): AugId[] {
   const p = s.players[seat];
-  const row = BAL.tiers[why === 'setup' ? 0 : Math.min(p.laps, 3)];
+  const row = tierRow(p, why);
   const n = why === 'pass' ? fold(p, 'passChoices', BAL.augChoices, null) : BAL.augChoices;
   const vip = flag(p, 'vip');
   const gone = new Set<AugId>([...p.augs, ...p.banned, ...othersAugs(s, seat), ...not]);
@@ -424,7 +424,7 @@ function rollChoices(s: GameState, seat: number, why: AugWhy, not: readonly AugI
       if (pool.length) { out.push(pick(s, pool)); continue; }
     }
     const r = int(s, 100);
-    const tier = r < row[0] ? (vip ? 1 : 0) : r < row[0] + row[1] ? 1 : 2;
+    const tier = r < row[0] ? 0 : r < row[0] + row[1] ? 1 : 2;
     // 그 등급이 동나면 다른 등급에서. 프리즘이 없으면 골드부터 본다
     for (const t of tier === 2 ? [2, 1, 0] : [tier, tier + 1, (tier + 2) % 3]) {
       if ((t !== tier && row[t] === 0) || (vip && t === 0)) continue;

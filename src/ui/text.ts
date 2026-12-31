@@ -8,6 +8,9 @@ import { inflation } from '../engine/calc';
 import type { Ev, MoneyWhy, NoticeCode } from '../engine/types';
 import { won } from './dom';
 
+/** 증강 등급 확률을 소수 첫째 자리까지: [72.9, 27, 0, 0.1] → '72.9%' … */
+export const oddsText = (odds: readonly number[]): string[] => odds.map((v) => `${Math.round(v * 10) / 10}%`);
+
 export const LEVELS = ['땅', '별장', '빌딩', '호텔', '랜드마크'] as const;
 
 /** 받침에 맞는 조사. josa('서울', '을/를') → '서울을' */

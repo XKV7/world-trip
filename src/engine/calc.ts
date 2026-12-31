@@ -2,7 +2,7 @@
 import { BAL, MODES, type ModeId } from '../data/balance';
 import { BOARD, CITIES, SIZE } from '../data/board';
 import { flag, fold, heldInRegion, round } from './hooks';
-import type { GameState, Player } from './types';
+import type { AugWhy, GameState, Player } from './types';
 
 export const clone = (s: GameState): GameState => ({
   ...s,
@@ -128,6 +128,15 @@ export function buildCost(p: Player, tile: number, from: number, to: number): nu
   for (let l = from + 1; l <= to; l++) c += round(fold(p, 'buildCost', BOARD[tile].price * BAL.build[l], l));
   return c;
 }
+
+/** 증강 후보의 등급 확률표에서 이 사람이 쓰는 줄 [실버, 골드, 프리즘]. VIP 고객은 실버 몫이 골드로 간다 */
+export function tierRow(p: Player, why: AugWhy): readonly [number, number, number] {
+  const [s, g, r] = BAL.tiers[why === 'setup' ? 0 : Math.min(p.laps, BAL.tiers.length - 1)];
+  return flag(p, 'vip') ? [0, s + g, r] : [s, g, r];
+}
+/** 후보 한 장의 등급별 확률(%) [실버, 골드, 프리즘, 전설] */
+export const tierOdds = (row: readonly number[]): number[] =>
+  [...row.map((v) => v * (1 - 1 / BAL.legendOdds)), 100 / BAL.legendOdds];
 
 export const landmarkRound = (s: GameState): number => Math.min(BAL.landmarkFrom, maxRounds(s) - BAL.landmarkBefore);
 export const landmarkOpen = (s: GameState): boolean => s.round >= landmarkRound(s);

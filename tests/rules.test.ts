@@ -33,12 +33,12 @@ describe('경제', () => {
     const tr = ['고속열차', '크루즈', '여객기', '우주왕복선'].map((n) => { own(s, 1, n); return tollOf(s, T(n)); });
     expect(tr).toEqual([6, 14, 28, 50]);
   });
-  it('물가: 5라운드부터 5라운드마다 15%p, 60 뒤로 매 라운드 1.15배', () => {
-    expect([1, 4, 5, 9, 10].map(inflation)).toEqual([1, 1, 1.15, 1.15, 1.3]);
-    expect(inflation(59)).toBeCloseTo(2.65);
-    expect(inflation(60)).toBeCloseTo(2.8);
-    expect(inflation(61)).toBeCloseTo(2.8 * 1.15);
-    expect(inflation(70)).toBeCloseTo(3.1 * 1.15 ** 10);
+  it('물가: 5라운드부터 5라운드마다 15%p, 파산할 때까지는 24 뒤로 매 라운드 1.15배', () => {
+    expect([1, 4, 5, 9, 10].map((r) => inflation(r, 'r30'))).toEqual([1, 1, 1.15, 1.15, 1.3]);
+    expect(inflation(45, 'r30')).toBeCloseTo(2.35);
+    expect(inflation(24, 'last')).toBeCloseTo(1.6);
+    expect(inflation(25, 'last')).toBeCloseTo(1.75 * 1.15);
+    expect(inflation(34, 'last')).toBeCloseTo(1.9 * 1.15 ** 10);
   });
   it('반올림 규칙', () => {
     expect([round(2.5), round(2.49), round(-0.5)]).toEqual([3, 2, 0]);
@@ -68,16 +68,22 @@ describe('경제', () => {
     expect(g.has('notice')[0].code).toBe('noCash');
     expect(g.s.cur).toBe(1);
   });
-  it('랜드마크는 30라운드부터 누구나, 30라운드짜리 판은 15라운드부터', () => {
+  it('랜드마크는 40라운드부터 누구나, 30라운드짜리 판은 25라운드부터', () => {
     const s = mk(); own(s, 0, '서울', 3);
     s.round = BAL.landmarkFrom - 1;
     expect(play(s).land(T('서울')).has('notice')[0].code).toBe('maxed');
     s.round = BAL.landmarkFrom;
     const g = play(s).land(T('서울')).do({ t: 'build', lvl: 4 });
     expect(g.s.lvl[T('서울')]).toBe(4);
-    s.mode = 'r15'; s.round = 14;
+    // 한 번에는 호텔까지만. 땅을 살 때도, 호텔보다 낮은 건물을 올릴 때도 같다
+    const top = (x: GameState): number => Math.max(...play(x).land(T('서울')).legal().map((a) => ('lvl' in a ? a.lvl : 0)));
+    const empty = mk(2, 5000); empty.round = BAL.landmarkFrom;
+    expect(top(empty)).toBe(3);
+    own(empty, 0, '서울', 1);
+    expect(top(empty)).toBe(3);
+    s.mode = 'r15'; s.round = 24;
     expect(maxLevel(s, 0)).toBe(3);
-    s.round = 15;
+    s.round = 25;
     expect(maxLevel(s, 0)).toBe(4);
   });
   it('꼴찌는 출발을 지날 때 30만을 더 받는다. 모두 똑같으면 없다', () => {
@@ -544,6 +550,16 @@ describe('종료와 순위', () => {
     expect(g.s.over?.winners).toEqual([1, 2]);
     expect(g.s.over?.ranking).toEqual([1, 2, 0]);
     expect(rank(g.s).winners).toEqual([1, 2]);
+  });
+  it('파산할 때까지: 70라운드가 지나면 총자산이 가장 많은 사람이 이긴다', () => {
+    const end = (round: number): GameState => {
+      const s = mk(3); s.mode = 'last'; s.round = round; s.cur = 2;
+      own(s, 1, '서울', 1);
+      s.stack = [{ k: 'endTurn' }, { k: 'askBuy', tile: 1 }];
+      return play(s).do({ t: 'pass' }).s;
+    };
+    expect(end(69).over).toBeNull();
+    expect(end(70).over?.winners).toEqual([1]);
   });
 });
 

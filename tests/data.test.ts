@@ -3,7 +3,7 @@ import { AUGMENTS, AUGS_BY_TIER } from '../src/data/augments';
 import { BOARD, CITIES, FUND, JAIL, REGION_TILES, REGIONS, SIZE, SPACE, TRANSPORTS } from '../src/data/board';
 import { DISRUPT_IDS, NEWS_IDS } from '../src/data/disrupts';
 import { KEYS } from '../src/data/keys';
-import { LANDMARKS } from '../src/view/models';
+import { LANDMARKS, LIMIT, landmark } from '../src/view/landmarks';
 import { REGION_COLORS } from '../src/view/palette';
 
 const count = (k: string): number => BOARD.filter((t) => t.kind === k).length;
@@ -29,9 +29,22 @@ describe('데이터', () => {
       // 지역 이름을 한 변에 인쇄하므로 모서리를 넘지 않는다
       expect(new Set(r.map((t) => [JAIL, FUND, SPACE].filter((c) => t > c).length)).size).toBe(1);
     }
-    expect(LANDMARKS).toHaveLength(24);
     expect(REGION_COLORS).toHaveLength(24);
     expect(new Set(CITIES.map((t) => BOARD[t].name)).size).toBe(72);
+  });
+  it('랜드마크 72종: 도시마다 하나씩, 모두 다르고 옆 칸을 넘지 않는다', () => {
+    const names = CITIES.map((t) => BOARD[t].name);
+    expect(Object.keys(LANDMARKS).sort()).toEqual([...names].sort());
+    const shapes = names.map((n) => {
+      const g = landmark(n);
+      const b = g.boundingBox!;
+      // 칸 폭 1, 랜드마크가 된 건물은 1.18배로 커진다
+      expect(Math.max(-b.min.x, b.max.x, -b.min.z, b.max.z), n).toBeLessThanOrEqual(LIMIT + 1e-4);
+      expect(b.max.y, n).toBeGreaterThan(0.4);
+      return Array.from(g.getAttribute('position').array.slice(0, 6000), (v) => v.toFixed(3)).join();
+    });
+    expect(LIMIT * 1.18).toBeLessThan(0.5);
+    expect(new Set(shapes).size).toBe(72);
   });
   it('열쇠 34장: 이동 12, 받기 11, 내기 7, 보관 4', () => {
     expect(KEYS).toHaveLength(34);
@@ -39,10 +52,10 @@ describe('데이터', () => {
     expect([n('이동'), n('받기'), n('내기'), n('보관')]).toEqual([12, 11, 7, 4]);
     expect(new Set(KEYS.map((k) => k.id)).size).toBe(34);
   });
-  it('증강 87종: 실버 40, 골드 28, 프리즘 16, 전설 3', () => {
-    expect(AUGMENTS).toHaveLength(87);
-    expect(AUGS_BY_TIER.map((t) => t.length)).toEqual([40, 28, 16, 3]);
-    expect(new Set(AUGMENTS.map((a) => a.id)).size).toBe(87);
+  it('증강 115종: 실버 64, 골드 32, 프리즘 16 (4:2:1), 전설 3', () => {
+    expect(AUGMENTS).toHaveLength(115);
+    expect(AUGS_BY_TIER.map((t) => t.length)).toEqual([64, 32, 16, 3]);
+    expect(new Set(AUGMENTS.map((a) => a.id)).size).toBe(115);
   });
   it('방해 7종, 뉴스 6종', () => {
     expect(DISRUPT_IDS).toHaveLength(7);

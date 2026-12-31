@@ -31,15 +31,17 @@ export const BAL = {
   build: [0, 0.5, 0.8, 1.2, 1.5],
   /** 단계별 통행료 (땅값 배수): 땅, 별장, 빌딩, 호텔, 랜드마크 */
   toll: [0.3, 0.75, 1.45, 2.3, 3.5],
-  /** 누구나 랜드마크를 지을 수 있는 라운드. 짧은 판에서는 판의 절반부터 */
-  landmarkFrom: 30,
+  /** 누구나 랜드마크를 지을 수 있는 라운드. 짧은 판에서는 끝나기 landmarkBefore라운드 전부터 */
+  landmarkFrom: 40,
+  landmarkBefore: 5,
   monopoly: 2,
   monopolyNeed: 3,
   transportToll: [0, 6, 14, 28, 50],
   inflationFrom: 5,
   inflationEvery: 5,
   inflationStep: 0.15,
-  lateAfter: 60,
+  /** '파산할 때까지'에서만: 이 라운드 뒤로 매 라운드 lateGrow배. 판이 40~45라운드쯤에 끝나게 한다 */
+  lateAfter: 24,
   lateGrow: 1.15,
   takeover: 2,
   takeoverMaxLevel: 2,
@@ -62,12 +64,12 @@ export const BAL = {
   newsEvery: 4,
   aid: 50,
   festival: 2,
-  /** 등급 확률 [실버, 골드, 프리즘] - 바퀴 수 0,1,2,3+ */
+  /** 등급 확률 [실버, 골드, 프리즘] - 바퀴 수 0,1,2,3+. 한 판 전체로는 4:2:1쯤 된다 */
   tiers: [
-    [70, 30, 0],
-    [50, 40, 10],
-    [30, 50, 20],
-    [20, 45, 35],
+    [73, 27, 0],
+    [61, 30, 9],
+    [55, 29, 16],
+    [49, 29, 22],
   ],
   /** 증강 후보 한 장이 전설일 확률 = 1 / legendOdds (0.1%) */
   legendOdds: 1000,
@@ -161,12 +163,47 @@ export const AUG = {
   museumStep: 0.05,
   bankRate: 0.04,
   bankMax: 120,
+  evenCash: 7,
+  mileageCash: 40,
+  researchCash: 25,
+  buildCash: 8,
+  parkingCash: 15,
+  dividendCash: 20,
+  nightStep: 0.2,
+  collectorCash: 5,
+  oldtownMult: 1.5,
+  overtakeCash: 20,
+  /** 국민 연금: 라운드 수를 이 값으로 나눈 만큼 */
+  pensionDiv: 4,
+  /** 상용 고객: 면제권이 나오는 바퀴 간격 */
+  flyerLaps: 4,
+  oddCash: 7,
+  strollSums: [10, 11],
+  strollCash: 12,
+  dawnStep: 0.2,
+  luxuryMin: 50,
+  luxuryMult: 1.25,
+  landrentMult: 2,
+  allowanceBelow: 100,
+  allowanceCash: 12,
+  royaltyCash: 6,
+  repCash: 40,
+  hotelCash: 4,
+  cottageCash: 15,
+  rescueCash: 20,
+  brokerCash: 4,
+  assocCash: 4,
+  towerOff: 0.6,
+  hotelOff: 0.7,
+  estateMin: 40,
+  estateOff: 0.65,
 } as const;
 
 /** 이름표(r30, r15, last)는 온라인 보안 규칙에 적혀 있어 바꾸지 않는다. 라운드 수와 이름만 바꾼다. */
 export const MODES = {
-  r30: { name: '60라운드', rounds: 60 },
+  r30: { name: '45라운드', rounds: 45 },
   r15: { name: '30라운드', rounds: 30 },
-  last: { name: '파산할 때까지', rounds: 100 },
+  /** 이 라운드가 끝나도 여럿이 남아 있으면 총자산이 가장 많은 사람이 이긴다 */
+  last: { name: '파산할 때까지', rounds: 70 },
 } as const;
 export type ModeId = keyof typeof MODES;

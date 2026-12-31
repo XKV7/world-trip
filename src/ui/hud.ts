@@ -10,7 +10,7 @@ import type { GameState } from '../engine/types';
 import type { Seat } from '../net/session';
 import { REGION_COLORS, SEATS } from '../view/palette';
 import { drawPattern, iconOf, iconUrl } from '../view/textures';
-import { btn, h, won } from './dom';
+import { btn, h, won, wonShort } from './dom';
 import { LEVELS } from './text';
 
 const patterns = new Map<number, string>();
@@ -80,12 +80,12 @@ export class Hud {
     });
   }
   sync(s: GameState): void {
-    const inf = Math.round(inflation(Math.max(1, s.round)) * 100);
+    const inf = Math.round(inflation(Math.max(1, s.round), s.mode) * 100);
     const news = s.festival >= 0 ? `축제 ${REGIONS[s.festival]}` : s.strike >= 0 ? `파업 ${REGIONS[s.strike]}` : s.snowRound === s.round ? '폭설' : '';
     this.status.replaceChildren(
       h('span', { class: 'round' }, h('small', {}, '라운드'), h('b', {}, String(Math.max(1, s.round))), h('small', {}, `/${maxRounds(s)}`)),
       h('span', { class: 'stat' }, h('small', {}, '물가'), h('b', {}, `${inf}%`)),
-      h('span', { class: 'stat' }, h('small', {}, '기금'), h('b', {}, String(s.fund))),
+      h('span', { class: 'stat' }, h('small', {}, '기금'), h('b', {}, wonShort(s.fund, ''))),
       ...(news ? [h('span', { class: 'newschip' }, news)] : []),
     );
     // 이름표는 차례 순서로 놓는다
@@ -102,8 +102,8 @@ export class Hud {
         }
         t.value = p.cash;
       }
-      t.cash.textContent = won(p.cash);
-      t.asset.textContent = p.alive ? `총 ${assets(s, i).toLocaleString()}` : p.ghostUntil ? `부활 ${p.ghostHits}/${AUG.ghostHits} · ${p.ghostUntil}R까지` : '파산';
+      t.cash.textContent = wonShort(p.cash);
+      t.asset.textContent = p.alive ? `총 ${wonShort(assets(s, i), '')}` : p.ghostUntil ? `부활 ${p.ghostHits}/${AUG.ghostHits} · ${p.ghostUntil}R까지` : '파산';
       t.root.classList.toggle('now', i === s.cur && !s.over);
       t.root.classList.toggle('dead', !p.alive);
       const state = p.jailed ? '갇힘' : p.space ? '비행 예약' : p.seized ? '주사위 1개' : '';
@@ -182,7 +182,7 @@ export class Hud {
         h('table', { class: 'tolls' }, h('tbody', {}, LEVELS.slice(0, top + 1).map((n, l) =>
           h('tr', { class: o >= 0 && s.lvl[tile] === l ? 'on' : '' }, h('th', {}, n), h('td', {}, l ? `건설 ${won(Math.floor(t.price * BAL.build[l] + 0.5))}` : `땅값 ${won(t.price)}`), h('td', {}, h('b', {}, won(tollOf(s, tile, as, l))))))),
         ),
-        top < 4 ? h('p', { class: 'fine' }, `${landmarkRound(s)}라운드부터 호텔을 ${LEVELS[4]}로 올릴 수 있다`) : null,
+        top < 4 ? h('p', { class: 'fine' }, `${landmarkRound(s)}라운드부터 내 호텔에 다시 도착하면 ${LEVELS[4]}로 올릴 수 있다`) : null,
         h('p', { class: 'fine' }, o >= 0 ? `지금 물가, 증강, 독점을 반영한 통행료. 주인이 오면 ${won(visitCash(s, tile))}을 번다` : `${name(as)} 기준 예상 통행료`),
       ], close);
       return;

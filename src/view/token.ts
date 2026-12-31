@@ -62,6 +62,9 @@ export class Token {
     let turn = heading(dir > 0 ? this.tile : to) + (dir > 0 ? 0 : Math.PI) - r0;
     turn = Math.atan2(Math.sin(turn), Math.cos(turn));
     this.tile = to;
+    // 칸 가운데로 가므로 지난 칸에서 비켜 선 자리는 잊는다. 그래야 도착한 칸에서 다시 비켜 선다
+    this.slot = 0;
+    this.of = 1;
     this.hopping = true;
     await this.tl.tween(ms, (k) => {
       this.group.position.set(a.x + (p.x - a.x) * k, TILE_TOP + Math.sin(k * Math.PI) * lift, a.z + (p.z - a.z) * k);

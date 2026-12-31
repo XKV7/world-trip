@@ -4,7 +4,8 @@ import { BOARD, CITIES, SIZE } from '../data/board';
 import { isDark } from '../engine/calc';
 import type { GameState } from '../engine/types';
 import { BOARD_BOX as BB, DEPTH, IN_H, IN_W, PLACES, TILE_TOP } from './layout';
-import { barricadeModel, block, emptyLot, flagCloth, flagPole, hotel, LANDMARKS, mineModel, villa } from './models';
+import { landmark } from './landmarks';
+import { barricadeModel, block, emptyLot, flagCloth, flagPole, hotel, mineModel, villa } from './models';
 import { CREAM, KIND_COLORS, REGION_COLORS, SEATS } from './palette';
 import { canvasTexture, ICON_NAMES, iconAtlas, iconOf, seatPattern, woodTexture, worldTexture } from './textures';
 import { Names } from './names';
@@ -60,7 +61,7 @@ export class BoardView {
   readonly names = new Names();
   private homes: Pack[];
   private lots: Pack;
-  private marks = new Map<number, Pack>();
+  private marks = new Map<number, THREE.Mesh>();
   private packs: Pack[] = [];
   private vc: THREE.Material;
   private pads: Pack[];
@@ -198,26 +199,25 @@ export class BoardView {
     const { lvl } = this.look[t];
     const s = spot(t);
     const y = TILE_TOP + 0.03 + lift;
-    const region = BOARD[t].region;
     m4.compose(v3.set(s.x, y, s.z), qt.setFromAxisAngle(v3.set(0, 0, 1), tilt), s3.set(1.18 * scale, 1.25 * scale, 1.18 * scale).clone());
     m4.setPosition(s.x, y, s.z);
     this.homes.forEach((h, i) => h.set(t, i + 1 === lvl ? m4 : null));
     this.lots.set(t, lvl === 0 && this.look[t].owner >= 0 && BOARD[t].kind === 'city' ? m4 : null);
-    if (lvl === 4 || this.marks.has(region)) this.mark(region).set(t, lvl === 4 ? m4 : null);
+    this.mark(t, lvl === 4 ? m4 : null);
   }
-  /** 랜드마크는 처음 지어질 때 만든다 */
-  private mark(region: number): Pack {
-    let i = this.marks.get(region);
-    if (!i) {
-      const m = new THREE.InstancedMesh(LANDMARKS[region](), this.vc, 3);
-      m.frustumCulled = false;
+  /** 랜드마크는 도시마다 하나뿐이라 처음 지어질 때 따로 만든다. 화면 밖이면 그리지 않는다 */
+  private mark(t: number, at: THREE.Matrix4 | null): void {
+    let m = this.marks.get(t);
+    if (!m) {
+      if (!at) return;
+      m = new THREE.Mesh(landmark(BOARD[t].name), this.vc);
+      m.matrixAutoUpdate = false;
       m.castShadow = m.receiveShadow = true;
       this.group.add(m);
-      i = new Pack(m);
-      this.packs.push(i);
-      this.marks.set(region, i);
+      this.marks.set(t, m);
     }
-    return i;
+    m.visible = !!at;
+    if (at) { m.matrix.copy(at); m.matrixWorldNeedsUpdate = true; }
   }
 
   private flag(t: number, scale: number): void {

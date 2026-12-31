@@ -67,8 +67,8 @@ export class Director {
         board.syncDark(ev.view);
         this.hud.sync(ev.view); // 안내와 위쪽 숫자가 같이 바뀌게
         if (ev.round === 1) await this.show('이번 판 차례', ev.view.order.map((i) => this.name(i)).join(' → '), 1400);
-        if (inflationRises(ev.round)) await this.show('물가 상승!', inflationText(ev.round), 1000);
-        if (ev.round === landmarkRound(ev.view)) { sound.play('big'); await this.show(`${LEVELS[4]} 개방!`, '이제 누구나 호텔을 올릴 수 있다', 1400); }
+        if (inflationRises(ev.round, ev.mode)) await this.show('물가 상승!', inflationText(ev.round, ev.mode), 1000);
+        if (ev.round === landmarkRound(ev.view)) { sound.play('big'); await this.show(`${LEVELS[4]} 개방!`, '내 호텔에 다시 도착하면 올릴 수 있다', 1400); }
         break;
       case 'turn': {
         this.clearSum();

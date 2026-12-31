@@ -268,6 +268,7 @@ export class Prompt {
     const info = h('p', {});
     const go = h('button', { type: 'button', class: 'choice main', onclick: () => choose(cur) }, h('b', {}, ok));
     const pickTile = (t: number, follow = false): void => {
+      if (t < 0) return; // 보드 바깥을 눌렀다
       if (!list.includes(t)) { info.textContent = `${BOARD[t].name}: 고를 수 없는 칸`; return; }
       cur = t;
       const o = s.owner[t];
@@ -289,7 +290,7 @@ export class Prompt {
   // ───────────── 주사위 보정 ─────────────
   private dice(t: Extract<GameState['stack'][number], { k: 'dice' }>): void {
     const s = this.s;
-    const sum = t.dice.reduce((a, b) => a + b, 0) + (t.run ? 3 : 0);
+    const sum = t.dice.reduce((a, b) => a + b, 0) + (t.run ? AUG.runway : 0);
     const at = (steps: number): string => BOARD[(s.players[s.cur].pos + steps) % SIZE].name;
     const jailed = t.wasJailed && s.players[s.cur].jailed;
     if (t.phase === 0) {
@@ -302,7 +303,7 @@ export class Prompt {
     } else if (t.phase === 3) {
       this.ticket('활주로 연장', '같은 눈이 나왔다', [
         this.choice(`${sum}칸`, at(sum), () => this.act({ t: 'runway', on: false })),
-        this.choice(`${sum + 3}칸`, at(sum + 3), () => this.act({ t: 'runway', on: true }), 'main'),
+        this.choice(`${sum + AUG.runway}칸`, at(sum + AUG.runway), () => this.act({ t: 'runway', on: true }), 'main'),
       ]);
     } else {
       this.ticket('한 끗 차이', '합을 1 바꿀 수 있다', legalActions(s).map((a) => (a as Of<'nudge'>).d).sort((a, b) => a - b).map((d) =>
@@ -323,8 +324,8 @@ export class Prompt {
       return h('button', { type: 'button', class: 'lot', 'data-lvl': l, onclick: () => this.act(make(l)) },
         h('b', {}, t.kind === 'city' ? (l === 0 ? '땅만' : LEVELS[l]) : '사기'),
         h('strong', {}, c ? won(c) : '공짜'),
-        h('small', {}, `남는 현금 ${p.cash - c}`),
-        h('small', { class: 'toll' }, `통행료 ${tollOf(next, tile, s.cur, l)}`));
+        h('small', {}, `남는 현금 ${won(p.cash - c)}`),
+        h('small', { class: 'toll' }, `통행료 ${won(tollOf(next, tile, s.cur, l))}`));
     }));
     this.ticket(`${t.name} ${q}`, `${t.region >= 0 ? REGIONS[t.region] : '교통'} · 현금 ${won(p.cash)}${mono ? ' · 사면 독점!' : ''}`, [
       this.choice(no, '', () => this.act({ t: 'pass' }), 'slim'),
@@ -344,7 +345,7 @@ export class Prompt {
         h('b', {}, BOARD[t].name),
         h('strong', {}, `+${won(sellGain(p, t, l))}`),
         h('small', {}, BOARD[t].kind === 'city' ? (l ? `${LEVELS[l]} 팔기` : '땅 팔기') : '교통 팔기'),
-        h('small', { class: 'toll' }, `지금 통행료 ${tollOf(s, t)}`));
+        h('small', { class: 'toll' }, `지금 통행료 ${won(tollOf(s, t))}`));
     }));
     this.ticket(`${won(amount - p.cash)}이 모자란다`, `낼 돈 ${won(amount)} · 현금 ${won(p.cash)}. 팔 것을 고른다`,
       fall ? [this.choice(`팔지 않고 파산하기 (${AUG_BY_ID.phoenix.name})`, `땅은 ${AUG.ghostRounds}라운드 동안 남는다. ${AUG.ghostHits}번 밟히면 되살아난다`, () => this.act({ t: 'fall' }), 'slim')] : [], -1, list);

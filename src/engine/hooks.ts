@@ -53,9 +53,15 @@ const NUM: { [H in NumHook]: readonly (readonly [AugId, (v: number, ctx: NumHook
   ],
   landCost: [
     ['regular', (v) => v * AUG.landOff],
+    ['estate', (v, price) => (price >= AUG.estateMin ? v * AUG.estateOff : v)],
     ['freeland', (v, price) => (price <= AUG.freeLandMax ? 0 : v)],
   ],
-  buildCost: [['materials', (v) => v * AUG.buildOff], ['suburb', (v, lvl) => (lvl === 1 ? 0 : v)]],
+  buildCost: [
+    ['materials', (v) => v * AUG.buildOff],
+    ['suburb', (v, lvl) => (lvl === 1 ? 0 : v)],
+    ['towersale', (v, lvl) => (lvl === 2 ? v * AUG.towerOff : v)],
+    ['hotelsale', (v, lvl) => (lvl === 3 ? v * AUG.hotelOff : v)],
+  ],
   cityToll: [
     ['landlord', (v) => v * AUG.landlord],
     ['alley', (v, c) => (BOARD[c.tile].price <= AUG.alleyMax ? v * AUG.alleyMult : v)],
@@ -63,6 +69,11 @@ const NUM: { [H in NumHook]: readonly (readonly [AugId, (v: number, ctx: NumHook
     ['villa', (v, c) => (c.lvl === 1 ? v * AUG.villaMult : v)],
     ['buzz', (v, c) => v * (1 + AUG.buzzStep * Math.min(AUG.buzzMax, c.s.buzz[c.tile] ?? 0))],
     ['capital', (v, c) => (c.s.players[c.owner].cap === c.tile ? v * AUG.capitalMult : v)],
+    ['oldtown', (v, c) => (c.lvl === 1 || c.lvl === 2 ? v * AUG.oldtownMult : v)],
+    ['nightmarket', (v, c) => (c.s.round % 2 ? v * (1 + AUG.nightStep) : v)],
+    ['dawnmarket', (v, c) => (c.s.round % 2 ? v : v * (1 + AUG.dawnStep))],
+    ['luxury', (v, c) => (BOARD[c.tile].price >= AUG.luxuryMin ? v * AUG.luxuryMult : v)],
+    ['landrent', (v, c) => (c.lvl === 0 ? v * AUG.landrentMult : v)],
     ['skyline', (v, c) => (c.lvl >= 3 ? v * AUG.skylineMult : v)],
     ['hub', (v, c) => v * (1 + AUG.hubStep * TRANSPORTS.filter((t) => c.s.owner[t] === c.owner).length)],
     ['megacity', (v, c) => (c.monopoly ? v * AUG.megaMult : v)],
@@ -142,6 +153,8 @@ const FLAGS = {
   sturdy: 'sturdy',
   charter: 'charter',
   bonusFloor: 'bonusfloor',
+  overtake: 'overtake',
+  flyer: 'flyer',
 } as const satisfies Record<string, AugId>;
 export type Flag = keyof typeof FLAGS;
 export const flag = (p: Player, f: Flag): boolean => p.augs.includes(FLAGS[f]);
@@ -150,14 +163,27 @@ export const flagAug = (f: Flag): AugId => FLAGS[f];
 /** 은행이 돈을 주는 효과 */
 interface CashHooks {
   gain: null;
-  /** 내 도시가 있는 지역 수, 내 도시 수, 총자산 */
-  passStart: { regions: number; cities: number; worth: number };
+  /** 내 도시가 있는 지역 수, 독점한 지역 수, 내 도시 수와 그중 빈 땅, 별장, 호텔 이상, 내 교통 칸 수, 총자산 */
+  passStart: { regions: number; monos: number; cities: number; lots: number; villas: number; hotels: number; transports: number; worth: number };
   /** 상대가 출발을 지남 */
   otherPass: null;
-  roundStart: null;
+  /** 상대가 무인도에 갇힘, 빈 땅을 삼, 자기 돈으로 지음 */
+  otherJailed: null;
+  otherBought: null;
+  otherBuilt: null;
+  /** 라운드 번호 */
+  roundStart: number;
   /** 빈 땅을 삼 */
   bought: null;
   keyTile: null;
+  /** 교통 칸에 도착 (주인이 누구든) */
+  transportTile: null;
+  /** 내 돈으로 지음 */
+  built: null;
+  /** 다른 증강을 얻음 */
+  newAug: null;
+  /** 걸어서 지나친 상대의 말 수 */
+  overtake: number;
   corner: null;
   /** 통행료를 받음 */
   tollGot: number;
@@ -189,11 +215,29 @@ const CASH: { [H in CashHook]: readonly CashRow<CashHooks[H]>[] } = {
     ['agency', 'agency', (_, c) => c.regions * AUG.agencyCash],
     ['souvenir', 'souvenir', (_, c) => c.cities * AUG.souvenirCash],
     ['worldbank', 'worldbank', (_, c) => Math.min(AUG.bankMax, round(c.worth * AUG.bankRate))],
+    ['parking', 'parking', (_, c) => c.lots * AUG.parkingCash],
+    ['dividend', 'dividend', (_, c) => c.transports * AUG.dividendCash],
+    ['royalty', 'royalty', (p) => p.augs.length * AUG.royaltyCash],
+    ['regionrep', 'regionrep', (_, c) => c.monos * AUG.repCash],
+    ['hotelier', 'hotelier', (_, c) => c.hotels * AUG.hotelCash],
+    ['cottage', 'cottage', (_, c) => c.villas * AUG.cottageCash],
   ],
   otherPass: [['greeter', 'greeter', () => AUG.greetCash]],
-  roundStart: [['savings', 'savings', () => AUG.savings]],
+  otherJailed: [['rescue', 'rescue', () => AUG.rescueCash]],
+  otherBought: [['broker', 'broker', () => AUG.brokerCash]],
+  otherBuilt: [['association', 'association', () => AUG.assocCash]],
+  roundStart: [
+    ['savings', 'savings', () => AUG.savings],
+    ['collector', 'collector', (p) => p.cards.length * AUG.collectorCash],
+    ['pension', 'pension', (_, r) => round(r / AUG.pensionDiv)],
+    ['allowance', 'allowance', (p) => (p.cash < AUG.allowanceBelow ? AUG.allowanceCash : 0)],
+  ],
   bought: [['housewarming', 'housewarming', () => AUG.buyCash]],
   keyTile: [['scratch', 'scratch', () => AUG.scratchCash]],
+  transportTile: [['mileage', 'mileage', () => AUG.mileageCash]],
+  built: [['buildgrant', 'buildgrant', () => AUG.buildCash]],
+  newAug: [['research', 'research', () => AUG.researchCash]],
+  overtake: [['overtake', 'overtake', (_, n) => n * AUG.overtakeCash]],
   corner: [['corner', 'corner', () => AUG.cornerCash]],
   tollGot: [['tip', 'tip', (_, v) => round(v * AUG.tipRate)]],
   jailTurn: [['island', 'island', () => AUG.islandCash]],
@@ -205,6 +249,9 @@ const CASH: { [H in CashHook]: readonly CashRow<CashHooks[H]>[] } = {
     ['longhaul', 'longhaul', (_, c) => (c.sum >= AUG.longMin ? AUG.longCash : 0)],
     ['shorthaul', 'shorthaul', (_, c) => (!c.single && c.sum <= AUG.shortMax ? AUG.shortCash : 0)],
     ['lucky', 'lucky', (_, c) => (!c.single && c.sum === AUG.luckySum ? AUG.luckyCash : 0)],
+    ['even', 'even', (_, c) => (!c.single && c.sum % 2 === 0 ? AUG.evenCash : 0)],
+    ['oddluck', 'oddluck', (_, c) => (!c.single && c.sum % 2 ? AUG.oddCash : 0)],
+    ['stroll', 'stroll', (_, c) => (!c.single && AUG.strollSums.some((n) => n === c.sum) ? AUG.strollCash : 0)],
   ],
   keyGain: [['meal', 'meal', (_, v) => round(v * AUG.mealBonus)]],
   stepped: [['attraction', 'attraction', () => AUG.attraction]],
@@ -229,11 +276,10 @@ export const cardsOnGain = (id: AugId): number => (id === 'smuggler' ? AUG.smugg
 export const cardsOnVictim = (p: Player): number => (p.augs.includes('revenge') ? 1 : 0);
 export const cardsOnPass = (p: Player): number => (p.augs.includes('courier') ? 1 : 0);
 export const passesOnGain = (id: AugId): number => (id === 'freepass' ? AUG.freePasses : 0);
+export const passesOnLap = (p: Player): number => (p.augs.includes('flyer') && p.laps % AUG.flyerLaps === 0 ? 1 : 0);
 
 /** 시작 때는 아무도 땅이 없어 쓸 수 없는 증강 */
 export const NOT_AT_START: ReadonlySet<AugId> = new Set<AugId>(['swap']);
-/** 누구나 랜드마크를 짓게 된 뒤에는 쓸모없는 증강 */
-export const BEFORE_LANDMARK: ReadonlySet<AugId> = new Set<AugId>(['landmark']);
 
 /** 도시를 가진 지역 수 */
 export function regionsHeld(s: GameState, seat: number): number {

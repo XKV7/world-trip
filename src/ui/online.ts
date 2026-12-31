@@ -6,8 +6,8 @@ import { type OnlineSession, Room, SEAT_KEYS, type SeatKey } from '../net/online
 import type { AiLevel, Session } from '../net/session';
 import type { Stage } from '../view/stage';
 import { chatBox } from './chat';
-import { btn, h } from './dom';
-import { AI_LABEL, AI_NAMES, dressUp, face, modePicker, myLook } from './home';
+import { btn, graft, h } from './dom';
+import { AI_LABEL, AI_NAMES, dressUp, face, modePicker, myLook, undress } from './home';
 import { seatMark } from './hud';
 import { saveSettings, settings } from './settings';
 
@@ -66,7 +66,13 @@ export class Online {
       this.note = '';
       this.off();
       this.busy(text);
-      try { this.enter(await slow(f())); } catch (e) { this.note = why(e); this.door(codeIn.value); }
+      const room = f();
+      try { this.enter(await slow(room)); } catch (e) {
+        // 늦게라도 자리가 잡히면 비운다. 아무도 없는 방이 목록에 남지 않게
+        room.then((r) => (this.room?.code === r.code ? undefined : r.leave())).catch(() => {});
+        this.note = why(e);
+        this.door(codeIn.value);
+      }
     };
     const enter = (c: string): void => void go('들어가는 중', () => Room.join(c, who(), myLook()));
     const join = (): void => {
@@ -117,11 +123,12 @@ export class Online {
       if (room.session) return;
       this.note = t;
       this.chat = null;
+      undress(this.stage);
       setRoomUrl(null);
       this.root.replaceChildren(h('div', { class: 'home' }, this.box));
       this.door(room.code);
     };
-    room.onStart = (s: OnlineSession) => { delete document.body.dataset.dress; this.play(s); };
+    room.onStart = (s: OnlineSession) => { undress(this.stage); this.play(s); };
     this.chat = chatBox(room);
     this.root.querySelector('.home')!.append(h('div', { class: 'corner' }, this.chat.root));
     this.paint();
@@ -139,24 +146,24 @@ export class Online {
       navigator.clipboard?.writeText(link).then(() => done('복사했다'), () => prompt('이 주소를 친구에게 보낸다', link)) ?? prompt('이 주소를 친구에게 보낸다', link);
     }, 'small');
     const waiting = room.meta.status === 'playing' ? '게임을 불러오는 중' : host ? '' : '방장이 시작하기를 기다리는 중';
-    this.box.replaceChildren(
+    const view = [
       h('header', {}, h('h2', {}, '대기실'), btn('나가기', () => { void room.leave(); this.leave(); }, 'small ghost')),
       h('div', { class: 'roomcode' }, h('span', {}, h('small', {}, room.meta.open ? '열린 방 · 코드' : '잠긴 방 · 코드'), h('b', {}, room.code)), copy,
         typeof navigator.share === 'function' ? btn('보내기', () => void navigator.share({ title: '지구 한바퀴', text: `방 코드 ${room.code}`, url: link }).catch(() => {}), 'small') : null),
-      h('div', { class: 'seats' }, SEAT_KEYS.map((k) => this.seat(k, filled.indexOf(k), host, typing))),
+      h('div', { class: 'seats' }, SEAT_KEYS.map((k) => this.seat(k, filled.indexOf(k), host))),
       host ? modePicker(room.meta.mode, (m) => room.setMode(m)) : modePicker(room.meta.mode, () => {}, true),
       !room.linked ? h('p', { class: 'warn', role: 'alert' }, '연결이 끊겼다. 다시 잇는 중이다.') : this.note ? h('p', { class: 'warn', role: 'alert' }, this.note) : '',
       waiting ? h('div', { class: 'wait' }, h('span', { class: 'dots', 'aria-hidden': 'true' }), waiting)
         : btn(filled.length < 2 ? '친구나 AI가 한 명 더 필요하다' : `${filled.length}명으로 시작`, () => {
           this.note = '';
           room.start().catch((e: unknown) => { this.note = why(e); this.paint(); });
-        }, 'main wide', { disabled: filled.length < 2 }));
-    typing?.focus();
+        }, 'main wide', { disabled: filled.length < 2 })];
+    graft(this.box, view, typing);
     // 자리가 바뀌면 말 앞의 무늬도 바뀐다
     this.chat?.paint();
   }
 
-  private seat(k: SeatKey, order: number, host: boolean, typing: HTMLInputElement | null): HTMLElement {
+  private seat(k: SeatKey, order: number, host: boolean): HTMLElement {
     const room = this.room!;
     const p = room.players[k];
     if (!p) {
@@ -169,7 +176,7 @@ export class Online {
     const look = fixLook(p.look.split(',').map(Number), order);
     if (p.uid === room.uid) {
       const send = (l: Look): void => room.setMe(settings.name || '여행자', l);
-      const input = typing ?? h('input', { value: p.name, maxlength: 8, 'aria-label': '내 이름', 'data-me': '', oninput: (e: Event) => {
+      const input = h('input', { value: p.name, maxlength: 8, 'aria-label': '내 이름', 'data-me': '', oninput: (e: Event) => {
         saveSettings({ name: (e.target as HTMLInputElement).value.trim() });
         clearTimeout(this.nameTimer);
         this.nameTimer = window.setTimeout(() => send(myLook()), 350);

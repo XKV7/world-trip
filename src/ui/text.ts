@@ -1,5 +1,5 @@
 import { AUG_BY_ID } from '../data/augments';
-import { AUG, BAL } from '../data/balance';
+import { AUG, BAL, type ModeId } from '../data/balance';
 import { BOARD, REGIONS } from '../data/board';
 import { DISRUPTS, NEWS } from '../data/disrupts';
 import { KEY_BY_ID } from '../data/keys';
@@ -31,6 +31,10 @@ const WHY: Partial<Record<MoneyWhy, string>> = {
   stamp: '여권 도장', stampSet: `도장 ${BAL.stampSet}개`, open: '호텔 개장', treasure: '무인도 보물', comfort: '통행료 위로금', holiday: '황금연휴',
   visit: '관광 수입', match: '같은 눈 용돈', mono: '독점 축하금', island: '무인도 별장', subscriber: '뉴스 구독', saboteur: '방해 보조금', tollgate: '톨게이트', agency: '여행사', copycat: '복제', cheer: '꼴찌 응원금',
   souvenir: '기념품 가게', worldbank: '세계 은행', greeter: '환영 인사', savings: '정기 적금', housewarming: '입주 축하금', scratch: '즉석 복권', corner: '모서리 명당', tip: '팁 문화', lucky: '행운의 숫자', comeback: '기사회생',
+  even: '짝수의 행운', mileage: '마일리지 적립', research: '연구 지원금', buildgrant: '공사 지원금', parking: '공터 주차장', dividend: '운수 배당',
+  collector: '카드 수집가', overtake: '추월 차선', pension: '국민 연금',
+  oddluck: '홀수의 행운', stroll: '적당한 걸음', allowance: '생활 지원금', royalty: '특허료', regionrep: '지역 대표', hotelier: '호텔 체인', cottage: '민박 사업',
+  rescue: '구조대', broker: '부동산 중개', association: '건설 협회',
 };
 export const NOTICE: Readonly<Record<NoticeCode, string>> = {
   noCash: '살 돈이 모자라 지나친다',
@@ -60,16 +64,16 @@ export const NOTICE: Readonly<Record<NoticeCode, string>> = {
 export const QUIET: ReadonlySet<NoticeCode> = new Set(['takeoverCash', 'transportNoTakeover', 'noTakeover', 'maxed']);
 
 /** 물가 안내를 띄울 라운드. 매 라운드 오르는 뒷부분은 시작할 때 한 번만 알린다. */
-export const inflationRises = (r: number): boolean => r <= BAL.lateAfter + 1 && inflation(r) > inflation(r - 1);
-export const inflationText = (r: number): string =>
-  `통행료가 처음의 ${Math.round(inflation(r) * 100)}%` + (r > BAL.lateAfter ? `, 이제 라운드마다 ${Math.round((BAL.lateGrow - 1) * 100)}%씩 오른다` : '');
+export const inflationRises = (r: number, m: ModeId): boolean => (m !== 'last' || r <= BAL.lateAfter + 1) && inflation(r, m) > inflation(r - 1, m);
+export const inflationText = (r: number, m: ModeId): string =>
+  `통행료가 처음의 ${Math.round(inflation(r, m) * 100)}%` + (m === 'last' && r > BAL.lateAfter ? `, 이제 라운드마다 ${Math.round((BAL.lateGrow - 1) * 100)}%씩 오른다` : '');
 
 export function logLine(ev: Ev, name: (seat: number) => string): string | null {
   const N = 'seat' in ev && ev.seat >= 0 ? name(ev.seat) : '';
   switch (ev.e) {
     case 'round':
       if (ev.round === 1) return `차례: ${ev.view.order.map(name).join(' → ')}`;
-      return inflationRises(ev.round) ? `물가 상승: ${inflationText(ev.round)}` : null;
+      return inflationRises(ev.round, ev.mode) ? `물가 상승: ${inflationText(ev.round, ev.mode)}` : null;
     case 'news': return `세계 뉴스: ${ev.region >= 0 ? REGIONS[ev.region] + ' ' : ''}${NEWS[ev.id].name}`;
     case 'diceDone': return `${N} 주사위 ${ev.dice.join('+')}${ev.sum !== ev.dice.reduce((a, b) => a + b, 0) ? ' 보정' : ''} = ${ev.moves ? ev.steps : ev.sum}`;
     case 'pass': return ev.exact ? `${josa(N, '이/가')} 출발에 정확히 도착` : `${josa(N, '이/가')} 출발을 지났다`;

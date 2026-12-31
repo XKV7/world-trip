@@ -284,7 +284,8 @@ export class Stage {
     const ray = new THREE.Raycaster();
     ray.setFromCamera(new THREE.Vector2(((x - r.left) / r.width) * 2 - 1, 1 - ((y - r.top) / r.height) * 2), this.rig.cam);
     const tile = this.board.pick(ray);
-    const hits = ray.intersectObjects(this.tokens.map((t) => t.group), true);
+    // 파산해 치운 말은 눌리지 않게
+    const hits = ray.intersectObjects(this.tokens.map((t) => t.group).filter((g) => g.visible), true);
     const seat = hits.length ? this.tokens.findIndex((t) => { let o: THREE.Object3D | null = hits[0].object; while (o && o !== t.group) o = o.parent; return !!o; }) : -1;
     this.onPick({ tile, seat });
   }

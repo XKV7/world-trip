@@ -13,7 +13,7 @@ export interface Seat {
 }
 export interface Step { state: GameState; events: Ev[] }
 
-/** seat은 게임 순서(0~3). 이름은 보낸 때의 것 */
+/** seat은 게임 자리(0~5). 이름은 보낸 때의 것 */
 export interface Msg { id: string; seat: number; name: string; text: string; mine: boolean }
 export const CHAT_MAX = 60;
 /** 잇달아 보낼 수 있는 간격. 규칙은 이 절반까지 허용한다 */

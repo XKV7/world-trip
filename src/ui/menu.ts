@@ -1,5 +1,5 @@
 import { AUG_BY_ID, TIER_NAMES } from '../data/augments';
-import { BAL } from '../data/balance';
+import { BAL, MODES } from '../data/balance';
 import type { Stage } from '../view/stage';
 import { btn, h } from './dom';
 import { guessQuality, saveSettings, settings } from './settings';
@@ -45,10 +45,10 @@ export function menuPanel(stage: Stage, changed: () => void, leave: (() => void)
         h('li', {}, `같은 눈이 2개면 ${BAL.matchCash[2]}만, 3개면 ${BAL.matchCash[3]}만. 복지기금은 라운드마다 ${BAL.fundDrip}만씩 쌓인다.`),
         h('li', {}, `처음 밟는 지역마다 여권 도장을 찍고 ${BAL.stampCash}만. ${BAL.stampSet}개를 모을 때마다 ${BAL.stampSetCash}만 더.`),
         h('li', {}, `호텔을 지으면 ${BAL.openCash}만, 같은 눈으로 무인도를 나가면 ${BAL.treasure}만. ${BAL.comfortFrom}만 이상 통행료를 내면 ${BAL.comfortRate * 100}%를 돌려받는다.`),
-        h('li', {}, `${BAL.landmarkFrom}라운드(짧은 판은 절반)부터 호텔을 랜드마크로 올릴 수 있다. 총자산이 꼴찌면 출발을 지날 때 ${BAL.lastSalary}만을 더 받는다.`),
+        h('li', {}, `${BAL.landmarkFrom}라운드(${MODES.r15.name} 판은 ${MODES.r15.rounds - BAL.landmarkBefore}라운드)부터 내 호텔에 다시 도착하면 랜드마크로 올릴 수 있다. 한 번에 랜드마크까지 짓지는 못한다. 총자산이 꼴찌면 출발을 지날 때 ${BAL.lastSalary}만을 더 받는다.`),
         h('li', {}, '차례는 판마다 무작위로 정한다. 위쪽 이름표가 차례 순서다.'),
         h('li', {}, '주사위 3개가 모두 같으면 한 턴 더. 무인도에서는 2개만 같아도 나온다.'),
-        h('li', {}, `${BAL.inflationFrom}라운드부터 ${BAL.inflationEvery}라운드마다 물가가 ${Math.round(BAL.inflationStep * 100)}%씩 올라 통행료가 비싸진다. ${BAL.newsEvery}라운드마다 세계 뉴스가 나온다.`),
+        h('li', {}, `${BAL.inflationFrom}라운드부터 ${BAL.inflationEvery}라운드마다 물가가 ${Math.round(BAL.inflationStep * 100)}%씩 올라 통행료가 비싸진다. ${BAL.newsEvery}라운드마다 세계 뉴스가 나온다. '${MODES.last.name}'는 ${BAL.lateAfter}라운드 뒤로 라운드마다 ${Math.round((BAL.lateGrow - 1) * 100)}%씩 더 오르고, ${MODES.last.rounds}라운드가 지나면 총자산이 가장 많은 사람이 이긴다.`),
         h('li', {}, `증강 후보는 한 장마다 ${100 / BAL.legendOdds}% 확률로 ${TIER_NAMES[3]} 등급이 나온다. 상대가 가진 증강은 나오지 않고, ${AUG_BY_ID.copycat.name}로만 똑같이 가질 수 있다.`))),
     leave ? btn('게임 나가기', () => { close(); leave(); }, 'wide danger') : null,
   ));

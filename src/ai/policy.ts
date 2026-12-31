@@ -5,7 +5,7 @@ import { BOARD, CITIES, REGION_TILES, SIZE } from '../data/board';
 import type { DisruptId } from '../data/disrupts';
 import { KEY_BY_ID } from '../data/keys';
 import {
-  assets, buildCost, capTargets, cheapest, coTargets, heldEscape, landCost, maxLevel, passCount, proxyReady, takeoverCost,
+  assets, buildCost, buildTop, capTargets, cheapest, coTargets, handLimit, heldEscape, landCost, maxLevel, passCount, proxyReady, takeoverCost,
   swapTargets, teleportReady, tollFor, tollOf, valueAt, visitCash, owned,
 } from '../engine/calc';
 import { actor, cardTargets, matchOf, pending } from '../engine/engine';
@@ -29,6 +29,9 @@ const POWER: Record<AugId, number> = {
   grouptour: 4, megacity: 4, scratch: 3, used: 3, editor: 3, empire: 3, negotiator: 3, escape: 3, raiser: 3, vip: 3, buzz: 3, plusone: 3,
   taxfree: 3, coown: 3, island: 3, tycoon: 3, saboteur: 3, premium: 3, transit: 3, tollgate: 2, villa: 2, miner: 2, meal: 2, landmark: 2,
   chain: 2,
+  flyer: 7, pension: 7, overtake: 7, oldtown: 5, nightmarket: 5, even: 5, mileage: 4, research: 4, buildgrant: 4, parking: 4, dividend: 4, collector: 4,
+  oddluck: 5, stroll: 5, dawnmarket: 5, broker: 5, association: 5, royalty: 5, hotelier: 5, towersale: 5, hotelsale: 5, estate: 5,
+  luxury: 4, landrent: 4, allowance: 4, regionrep: 4, cottage: 4, rescue: 4,
 };
 
 /** 이 칸에 도착했을 때의 대략적인 이득(만) */
@@ -106,7 +109,7 @@ function strongestFoe(s: GameState, ok: (i: number) => boolean): number {
 function chooseCard(s: GameState, rnd: Rand): Action | null {
   const me = s.cur;
   const p = s.players[me];
-  const full = p.cards.length >= BAL.hand;
+  const full = p.cards.length >= handLimit(p);
   const tried = new Set<DisruptId>();
   for (const card of p.cards) {
     if (tried.has(card)) continue;
@@ -160,7 +163,8 @@ function bestLevel(s: GameState, tile: number, from: number, land: number, reser
   const p = s.players[s.cur];
   let l = from;
   // 덤으로 한 단계가 더 올라가면 마지막 단계는 돈을 내지 않는다
-  const top = maxLevel(s, s.cur) - (flag(p, 'bonusFloor') && from < maxLevel(s, s.cur) - 1 ? 1 : 0);
+  const most = buildTop(s, s.cur, from);
+  const top = most - (flag(p, 'bonusFloor') && from < most - 1 ? 1 : 0);
   while (l < top && p.cash - land - buildCost(p, tile, from, l + 1) >= reserve) l++;
   return l;
 }
@@ -200,8 +204,8 @@ export function decide(s: GameState, rnd: Rand, randomAug = false): Action {
         }
         return { t: 'drop', i: best };
       }
-      if (t.phase === 3) return { t: 'runway', on: stepsValue(s, sum + 3) > stepsValue(s, sum) };
-      const base = sum + (t.run ? 3 : 0);
+      if (t.phase === 3) return { t: 'runway', on: stepsValue(s, sum + AUG.runway) > stepsValue(s, sum) };
+      const base = sum + (t.run ? AUG.runway : 0);
       let d = 0;
       let v = stepsValue(s, base);
       for (const x of [-1, 1]) {

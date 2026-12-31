@@ -1,5 +1,5 @@
 /** 상태를 바꾸지 않는 계산. 화면 미리보기와 AI도 이 함수들만 쓴다. */
-import { BAL, MODES } from '../data/balance';
+import { BAL, MODES, type ModeId } from '../data/balance';
 import { BOARD, CITIES, SIZE } from '../data/board';
 import { flag, fold, heldInRegion, round } from './hooks';
 import type { GameState, Player } from './types';
@@ -26,7 +26,10 @@ export function upgrade(s: GameState): GameState {
   s.buzz ??= {};
   s.order ??= s.players.map((_, i) => i);
   s.feted ??= [];
-  for (const p of s.players) { p.cap ??= -1; p.swap ??= false; p.rerollAt ??= 0; p.stamps ??= 0; p.twiceAt ??= 0; p.ghostUntil ??= 0; p.ghostHits ??= 0; }
+  for (const p of s.players) {
+    p.cap ??= -1; p.swap ??= false; p.rerollAt ??= 0; p.stamps ??= 0; p.twiceAt ??= 0; p.ghostUntil ??= 0; p.ghostHits ??= 0;
+    p.teleportAt ??= 0; p.proxyAt ??= 0; p.nudgeAt ??= 0; p.fourthAt ??= 0; p.co ??= -1; p.out ??= 0;
+  }
   return s;
 }
 
@@ -51,10 +54,10 @@ export const valueAt = (tile: number, lvl: number): number => VALUE[tile][lvl];
 
 export const maxRounds = (s: GameState): number => MODES[s.mode].rounds;
 
-export function inflation(r: number): number {
+export function inflation(r: number, mode: ModeId): number {
   let m = 1;
   if (r >= BAL.inflationFrom) m += BAL.inflationStep * (Math.floor((r - BAL.inflationFrom) / BAL.inflationEvery) + 1);
-  for (let i = BAL.lateAfter; i < r; i++) m *= BAL.lateGrow; // Math.pow는 브라우저마다 끝자리가 다를 수 있다
+  if (mode === 'last') for (let i = BAL.lateAfter; i < r; i++) m *= BAL.lateGrow; // Math.pow는 브라우저마다 끝자리가 다를 수 있다
   return m;
 }
 
@@ -86,7 +89,7 @@ export function tollOf(s: GameState, tile: number, owner = s.owner[tile], lvl = 
     v = fold(p, 'cityToll', v, { s, tile, owner, monopoly, held, lvl });
     if (s.festival === t.region) v *= BAL.festival;
   }
-  return round(v * inflation(s.round));
+  return round(v * inflation(s.round, s.mode));
 }
 
 /** 내 땅에 도착했을 때 받는 관광 수입 */
@@ -106,7 +109,7 @@ export function isLast(s: GameState, seat: number): boolean {
 export const isBehind = (s: GameState, seat: number): boolean =>
   isLast(s, seat) && s.players.some((p, i) => p.alive && assets(s, i) > assets(s, seat));
 export const owedCtx = (s: GameState, seat: number): { last: () => boolean; inflation: number } =>
-  ({ last: () => isLast(s, seat), inflation: inflation(s.round) });
+  ({ last: () => isLast(s, seat), inflation: inflation(s.round, s.mode) });
 /** 이 사람이 이 칸에서 실제로 낼 통행료 */
 export function tollFor(s: GameState, seat: number, tile: number): number {
   const v = tollOf(s, tile);
@@ -126,9 +129,12 @@ export function buildCost(p: Player, tile: number, from: number, to: number): nu
   return c;
 }
 
-export const landmarkRound = (s: GameState): number => Math.min(BAL.landmarkFrom, maxRounds(s) / 2);
+export const landmarkRound = (s: GameState): number => Math.min(BAL.landmarkFrom, maxRounds(s) - BAL.landmarkBefore);
 export const landmarkOpen = (s: GameState): boolean => s.round >= landmarkRound(s);
 export const maxLevel = (s: GameState, seat: number): number => (landmarkOpen(s) ? 4 : fold(s.players[seat], 'maxLevel', 3, null));
+/** 지금 단계가 from인 칸에 와서 한 번에 지을 수 있는 가장 높은 단계. 랜드마크는 호텔에 다시 와야 올린다 (랜드마크 증강은 예외) */
+export const buildTop = (s: GameState, seat: number, from: number): number =>
+  (from >= 3 ? maxLevel(s, seat) : fold(s.players[seat], 'maxLevel', 3, null));
 export const handLimit = (p: Player): number => fold(p, 'hand', BAL.hand, null);
 export const takeoverCost = (s: GameState, buyer: number, tile: number): number =>
   round(valueAt(tile, s.lvl[tile]) * fold(s.players[buyer], 'takeoverRate', BAL.takeover, null)

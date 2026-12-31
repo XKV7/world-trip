@@ -18,7 +18,12 @@ const base: Settings = {
   name: '', look: null,
 };
 function load(): Settings {
-  try { return { ...base, ...(JSON.parse(localStorage.getItem(KEY) ?? '{}') as Partial<Settings>) }; } catch { return { ...base }; }
+  try {
+    const s = { ...base, ...(JSON.parse(localStorage.getItem(KEY) ?? '{}') as Partial<Settings>) };
+    // 검사용 배속(?speed=)이 남았거나 값이 깨졌으면 1배로
+    if (![1, 2, 4].includes(s.speed)) s.speed = 1;
+    return s;
+  } catch { return { ...base }; }
 }
 export const settings: Settings = load();
 export function saveSettings(p: Partial<Settings>): void {

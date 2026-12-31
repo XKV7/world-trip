@@ -30,6 +30,11 @@ export function dressUp(root: HTMLElement, stage: Stage, seat: number, name: str
   document.body.dataset.dress = '1';
   wardrobe(root, stage, seat, name, look, (l) => { delete document.body.dataset.dress; if (l) set(l); });
 }
+/** 꾸미는 중에 게임이 시작되거나 방이 사라졌을 때 */
+export function undress(stage: Stage): void {
+  delete document.body.dataset.dress;
+  stage.showScene(null);
+}
 export const face = (stage: Stage, look: Look, onclick: (() => void) | null, name: string): HTMLElement => {
   const img = h('img', { src: stage.portrait(look), alt: CHARACTERS[look[0]], width: 48, height: 48 });
   return onclick ? h('button', { type: 'button', class: 'face', onclick, 'aria-label': `${name} 꾸미기`, title: '꾸미기' }, img) : h('span', { class: 'face' }, img);

@@ -3,7 +3,7 @@ import { assets } from '../engine/calc';
 import type { Session } from '../net/session';
 import { SEATS } from '../view/palette';
 import type { Stage } from '../view/stage';
-import { btn, h, won } from './dom';
+import { btn, h, won, wonShort } from './dom';
 import { seatMark } from './hud';
 
 const NS = 'http://www.w3.org/2000/svg';
@@ -24,7 +24,7 @@ function chart(data: number[][], names: string[]): SVGElement {
   const root = svg('svg', { viewBox: `0 0 ${W} ${H}`, role: 'img', class: 'chart' });
   root.append(svg('title', {}, '라운드별 총자산 그래프'));
   for (let v = 0; v <= max; v += step) {
-    root.append(svg('line', { x1: L, x2: W - R, y1: y(v), y2: y(v), class: 'grid' }), svg('text', { x: L - 6, y: y(v) + 4, 'text-anchor': 'end' }, v.toLocaleString()));
+    root.append(svg('line', { x1: L, x2: W - R, y1: y(v), y2: y(v), class: 'grid' }), svg('text', { x: L - 6, y: y(v) + 4, 'text-anchor': 'end' }, wonShort(v, '')));
   }
   const every = Math.max(1, Math.ceil(data.length / 6));
   for (let i = 0; i < data.length; i += every) root.append(svg('text', { x: x(i), y: H - 8, 'text-anchor': 'middle' }, `${i + 1}`));

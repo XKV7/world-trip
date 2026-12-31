@@ -86,7 +86,9 @@ export type MoneyWhy =
   | 'emergency' | 'insurance' | 'attraction' | 'interest' | 'hunter' | 'longhaul' | 'shorthaul'
   | 'revenge' | 'premium' | 'revive' | 'proxy' | 'coown' | 'meal'
   | 'stamp' | 'stampSet' | 'open' | 'treasure' | 'comfort' | 'holiday' | 'visit' | 'match' | 'mono' | 'island' | 'subscriber' | 'saboteur' | 'tollgate' | 'agency' | 'copycat' | 'cheer'
-  | 'souvenir' | 'worldbank' | 'greeter' | 'savings' | 'housewarming' | 'scratch' | 'corner' | 'tip' | 'lucky' | 'comeback';
+  | 'souvenir' | 'worldbank' | 'greeter' | 'savings' | 'housewarming' | 'scratch' | 'corner' | 'tip' | 'lucky' | 'comeback'
+  | 'even' | 'mileage' | 'research' | 'buildgrant' | 'parking' | 'dividend' | 'collector' | 'overtake' | 'pension'
+  | 'oddluck' | 'stroll' | 'allowance' | 'royalty' | 'regionrep' | 'hotelier' | 'cottage' | 'rescue' | 'broker' | 'association';
 
 /** 던지기 연출값. 규칙에는 쓰지 않는다. [세기 0~1, 방향 라디안, 변주 번호] */
 export type Throw = [number, number, number];
@@ -172,7 +174,7 @@ export type NoticeCode =
 
 type EvBody =
   | { e: 'start' }
-  | { e: 'round'; round: number; inflation: number }
+  | { e: 'round'; round: number; mode: ModeId }
   | { e: 'news'; id: NewsId; region: number }
   | { e: 'turn'; seat: number; extra: boolean }
   | { e: 'dice'; seat: number; dice: number[]; th: Throw; again: boolean }

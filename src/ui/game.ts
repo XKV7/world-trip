@@ -65,8 +65,18 @@ export class GameScreen {
   }
 
   private begin(): void {
+    this.run++;
     this.queue = [];
-    this.playing = false;
+    if (this.playing) {
+      // 끝나는 연출을 보는 중에 방장이 새 판을 열었다. 남은 연출을 한꺼번에 끝낸 다음 새 판을 놓는다
+      this.playing = false;
+      this.stage.tl.instant = true;
+      this.stage.tl.flush();
+      setTimeout(() => { if (!this.dead) this.begin(); });
+      return;
+    }
+    this.stage.tl.instant = document.hidden;
+    this.skipBtn.hidden = true;
     this.shown = this.session.state;
     this.root.querySelector('.result')?.remove();
     this.hud.build();
@@ -103,7 +113,7 @@ export class GameScreen {
     }, 'small cam', { 'aria-pressed': settings.autoCam, title: '시점 자동 전환' });
     this.hud.cams.append(mode('full', '전체'), mode('follow', '말'), mode('dice', '주사위'), auto);
     const speed = btn(`${settings.speed}배`, () => {
-      const next = ({ 1: 2, 2: 4, 4: 1 } as const)[settings.speed];
+      const next = ({ 1: 2, 2: 4, 4: 1 } as const)[settings.speed] ?? 1;
       saveSettings({ speed: next });
       this.stage.tl.speed = next;
       speed.textContent = `${next}배`;
@@ -148,18 +158,22 @@ export class GameScreen {
 
   private select(t: number): void { this.selected = t; this.stage.board.select(t); }
 
+  /** 판이 바뀔 때마다 하나씩 는다. 지난 판의 연출이 새 판 위에 이어지지 않게 한다 */
+  private run = 0;
   private async pump(): Promise<void> {
     if (this.playing) return;
+    const run = this.run;
+    const old = (): boolean => this.dead || run !== this.run;
     this.playing = true;
     this.prompt.clear();
     this.skipBtn.hidden = false;
-    while (this.queue.length && !this.dead) {
+    while (this.queue.length && !old()) {
       const step = this.queue.shift()!;
       // 밀린 기록이 많으면(재접속) 앞의 것은 바로 넘긴다
       if (this.queue.length > 2) { this.stage.tl.instant = true; this.stage.tl.flush(); }
       for (const ev of step.events) {
-        if (this.dead) return;
         await this.director.play(ev);
+        if (old()) return;
       }
       this.shown = step.state;
       this.stage.sync(step.state);

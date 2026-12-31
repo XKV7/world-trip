@@ -4,17 +4,17 @@
  */
 import { AUGS_BY_TIER, type AugId } from '../data/augments';
 import { AUG, BAL, type ModeId } from '../data/balance';
-import { BOARD, CITIES, CORNERS, FUND, JAIL, REGIONS, REGION_TILES, SIZE } from '../data/board';
+import { BOARD, CITIES, CORNERS, FUND, JAIL, REGIONS, REGION_TILES, SIZE, TRANSPORTS } from '../data/board';
 import { DISRUPT_IDS, DISRUPTS, NEWS, NEWS_IDS, type DisruptId } from '../data/disrupts';
 import { KEY_BY_ID, KEYS } from '../data/keys';
 import {
-  assets, buildCost, canSwap, capTargets, cheapest, clone, coTargets, down, handLimit,
-  hasMonopoly, heldEscape, heldPass, inflation, isDark, isBehind, owedCtx, landmarkOpen,
+  assets, buildCost, buildTop, canSwap, capTargets, cheapest, clone, coTargets, down, handLimit,
+  hasMonopoly, heldEscape, heldPass, inflation, isDark, isBehind, owedCtx,
   landCost, liquidation, maxLevel, maxRounds, passCount, proxyReady, rank, sellGain, takeoverCost, teleportReady,
   swapTargets, tollFor, tollOf, stampCount, valueAt, working, owned, visitCash, fourthReady, nudgeReady, rerollReady,
 } from './calc';
 import {
-  cardsOnGain, cardsOnPass, cardsOnVictim, cashHook, flag, flagAug, fold, foldIds, BEFORE_LANDMARK, NOT_AT_START, passesOnGain, regionsHeld, round,
+  cardsOnGain, cardsOnPass, cardsOnVictim, cashHook, flag, flagAug, fold, foldIds, NOT_AT_START, passesOnGain, passesOnLap, regionsHeld, round,
   type CashHook, type CashHooksCtx,
 } from './hooks';
 import { int, pick, shuffle } from './rng';
@@ -114,14 +114,14 @@ export function legalActions(s: GameState): Action[] {
     }
     case 'askBuy': {
       const r: Action[] = [{ t: 'pass' }];
-      const top = BOARD[t.tile].kind === 'city' ? maxLevel(s, s.cur) : 0;
+      const top = BOARD[t.tile].kind === 'city' ? buildTop(s, s.cur, 0) : 0;
       for (let l = 0; l <= top && landCost(p, t.tile) + buildCost(p, t.tile, 0, l) <= p.cash; l++) r.push({ t: 'buy', lvl: l });
       return r;
     }
     case 'askBuild': {
       const r: Action[] = [{ t: 'pass' }];
       const from = s.lvl[t.tile];
-      for (let l = from + 1; l <= maxLevel(s, s.cur) && buildCost(p, t.tile, from, l) <= p.cash; l++) r.push({ t: 'build', lvl: l });
+      for (let l = from + 1; l <= buildTop(s, s.cur, from) && buildCost(p, t.tile, from, l) <= p.cash; l++) r.push({ t: 'build', lvl: l });
       return r;
     }
     case 'askToll': {
@@ -204,6 +204,11 @@ function fire<H extends CashHook>(c: Ctx, seat: number, hook: H, ctx: CashHooksC
   });
 }
 
+/** 다른 사람이 무언가 했을 때 받는 돈 */
+function fireOthers(c: Ctx, seat: number, hook: 'otherPass' | 'otherJailed' | 'otherBought' | 'otherBuilt', tile: number): void {
+  c.s.players.forEach((q, i) => { if (i !== seat && q.alive) fire(c, i, hook, null, tile); });
+}
+
 function setLevel(c: Ctx, seat: number, tile: number, to: number, why: 'build' | 'auto' | 'typhoon' | 'quake'): void {
   const from = c.s.lvl[tile];
   c.s.lvl[tile] = to;
@@ -265,6 +270,7 @@ function sendJail(c: Ctx, seat: number): void {
   p.jailed = true;
   p.jailTries = 0;
   emit(c, { e: 'jail', seat });
+  fireOthers(c, seat, 'otherJailed', JAIL);
 }
 
 function collectFund(c: Ctx, seat: number): void {
@@ -288,9 +294,18 @@ function passStart(c: Ctx, exact: boolean): void {
   emit(c, { e: 'pass', seat, exact });
   pay(c, 'bank', seat, round(fold(p, 'salary', BAL.salary, exact)), 'salary', 0);
   if (last) pay(c, 'bank', seat, BAL.lastSalary, 'cheer', 0);
-  const mine = CITIES.filter((t) => s.owner[t] === seat).length;
-  fire(c, seat, 'passStart', { regions: regionsHeld(s, seat), cities: mine, worth: assets(s, seat) }, 0);
-  s.players.forEach((q, i) => { if (i !== seat && q.alive) fire(c, i, 'otherPass', null, 0); });
+  const mine = CITIES.filter((t) => s.owner[t] === seat);
+  fire(c, seat, 'passStart', {
+    regions: regionsHeld(s, seat), monos: REGION_TILES.filter((_, r) => hasMonopoly(s, r, seat)).length,
+    cities: mine.length, lots: mine.filter((t) => s.lvl[t] === 0).length,
+    villas: mine.filter((t) => s.lvl[t] === 1).length, hotels: mine.filter((t) => s.lvl[t] >= 3).length,
+    transports: TRANSPORTS.filter((t) => s.owner[t] === seat).length, worth: assets(s, seat),
+  }, 0);
+  if (passesOnLap(p)) {
+    p.passes += passesOnLap(p);
+    emit(c, { e: 'augUse', seat, id: flagAug('flyer'), tile: 0 });
+  }
+  fireOthers(c, seat, 'otherPass', 0);
   for (let i = cardsOnPass(p); i > 0; i--) giveCard(c, seat);
   if (flag(p, 'autobuild')) autoBuild(c, seat);
   if (flag(p, 'nonstop') && !s.noExtra) {
@@ -342,7 +357,9 @@ function build(c: Ctx, seat: number, tile: number, to: number): void {
   const p = c.s.players[seat];
   const from = c.s.lvl[tile];
   setLevel(c, seat, tile, to, 'build');
-  if (flag(p, 'bonusFloor') && to < maxLevel(c.s, seat)) {
+  fire(c, seat, 'built', null, tile);
+  fireOthers(c, seat, 'otherBuilt', tile);
+  if (flag(p, 'bonusFloor') && to < buildTop(c.s, seat, from)) {
     emit(c, { e: 'augUse', seat, id: flagAug('bonusFloor'), tile });
     setLevel(c, seat, tile, to + 1, 'auto');
   }
@@ -353,6 +370,7 @@ function build(c: Ctx, seat: number, tile: number, to: number): void {
 
 function gainAug(c: Ctx, seat: number, id: AugId): void {
   const p = c.s.players[seat];
+  fire(c, seat, 'newAug', null);
   p.augs.push(id);
   emit(c, { e: 'augGet', seat, id });
   cashHook(p, 'gain', null, (amount, why, from) => { if (from === id) pay(c, 'bank', seat, amount, why); });
@@ -378,7 +396,7 @@ function gainAug(c: Ctx, seat: number, id: AugId): void {
     p.augs.pop();
     p.banned.push(id);
     const pool = [...new Set(othersAugs(c.s, seat))]
-      .filter((a) => !p.augs.includes(a) && !p.banned.includes(a) && !(landmarkOpen(c.s) && BEFORE_LANDMARK.has(a)));
+      .filter((a) => !p.augs.includes(a) && !p.banned.includes(a));
     if (pool.length) c.s.stack.push({ k: 'askAug', seat, why: 'copy', choices: shuffle(c.s, pool).slice(0, 3), rerolled: true });
     else {
       notice(c, seat, 'copyNone');
@@ -398,9 +416,11 @@ function rollChoices(s: GameState, seat: number, why: AugWhy, not: readonly AugI
   const vip = flag(p, 'vip');
   const gone = new Set<AugId>([...p.augs, ...p.banned, ...othersAugs(s, seat), ...not]);
   const out: AugId[] = [];
+  const open = (t: number): AugId[] => AUGS_BY_TIER[t].filter((a) =>
+    !(why === 'setup' && NOT_AT_START.has(a)) && !gone.has(a) && !out.includes(a));
   for (let i = 0; i < n; i++) {
     if (int(s, BAL.legendOdds) === 0) {
-      const pool = AUGS_BY_TIER[3].filter((a) => !gone.has(a) && !out.includes(a));
+      const pool = open(3);
       if (pool.length) { out.push(pick(s, pool)); continue; }
     }
     const r = int(s, 100);
@@ -408,10 +428,11 @@ function rollChoices(s: GameState, seat: number, why: AugWhy, not: readonly AugI
     // 그 등급이 동나면 다른 등급에서. 프리즘이 없으면 골드부터 본다
     for (const t of tier === 2 ? [2, 1, 0] : [tier, tier + 1, (tier + 2) % 3]) {
       if ((t !== tier && row[t] === 0) || (vip && t === 0)) continue;
-      const pool = AUGS_BY_TIER[t].filter((a) =>
-        !(why === 'setup' && NOT_AT_START.has(a)) && !(landmarkOpen(s) && BEFORE_LANDMARK.has(a)) && !gone.has(a) && !out.includes(a));
+      const pool = open(t);
       if (pool.length) { out.push(pick(s, pool)); break; }
     }
+    // VIP 고객이라도 골드와 프리즘이 모두 동났으면 실버로 채운다
+    if (vip && out.length <= i && open(0).length) out.push(pick(s, open(0)));
   }
   return out;
 }
@@ -493,7 +514,7 @@ function hauntedLand(c: Ctx, seat: number, owner: number, tile: number): void {
   if (p.ghostHits < AUG.ghostHits) return;
   Object.assign(p, { alive: true, ghostUntil: 0, ghostHits: 0, out: 0 });
   emit(c, { e: 'comeback', seat: owner });
-  pay(c, 'bank', owner, round(AUG.ghostCash * inflation(c.s.round)), 'comeback');
+  pay(c, 'bank', owner, round(AUG.ghostCash * inflation(c.s.round, c.s.mode)), 'comeback');
 }
 
 function finish(c: Ctx): void {
@@ -690,8 +711,8 @@ function startRound(c: Ctx): void {
   add(s, 'bank', -BAL.fundDrip);
   add(s, 'fund', BAL.fundDrip);
   for (const k of Object.keys(s.dark)) if (!isDark(s, +k)) delete s.dark[k];
-  emit(c, { e: 'round', round: s.round, inflation: inflation(s.round) });
-  s.players.forEach((p, i) => { if (p.alive) fire(c, i, 'roundStart', null); });
+  emit(c, { e: 'round', round: s.round, mode: s.mode });
+  s.players.forEach((p, i) => { if (p.alive) fire(c, i, 'roundStart', s.round); });
   s.stack.push({ k: 'turn', seat: s.cur, extra: false });
   if (s.round % BAL.newsEvery !== 0) return;
   s.festival = -1;
@@ -848,20 +869,23 @@ function doMove(c: Ctx, steps: number, mode: MoveMode): void {
     }
     const d = s.dev[p.pos];
     if (d?.kind === 'barricade' && d.seat !== seat) {
-      if (flag(p, 'immune')) {
-        if (i < steps) notice(c, seat, 'barricadeImmune', p.pos);
-        continue;
+      if (!flag(p, 'immune')) {
+        flush();
+        delete s.dev[p.pos];
+        emit(c, { e: 'barricade', seat, owner: d.seat, tile: p.pos });
+        victim(c, seat);
+        return;
       }
-      flush();
-      delete s.dev[p.pos];
-      emit(c, { e: 'barricade', seat, owner: d.seat, tile: p.pos });
-      victim(c, seat);
-      return;
+      if (i < steps) notice(c, seat, 'barricadeImmune', p.pos);
     }
     const o = s.owner[p.pos];
     if (i < steps && o >= 0 && o !== seat && s.players[o].alive && BOARD[p.pos].kind === 'transport' && flag(s.players[o], 'tollgate')) {
       flush();
       fire(c, o, 'gate', null, p.pos);
+    }
+    if (i < steps && dir > 0 && flag(p, 'overtake')) {
+      const passed = s.players.filter((q, k) => k !== seat && q.alive && q.pos === p.pos).length;
+      if (passed) { flush(); fire(c, seat, 'overtake', passed, p.pos); }
     }
   }
   flush();
@@ -940,6 +964,7 @@ function arriveLand(c: Ctx, tile: number): void {
   const p = s.players[seat];
   const owner = s.owner[tile];
   if (BOARD[tile].kind === 'city') stamp(c, seat, BOARD[tile].region);
+  else fire(c, seat, 'transportTile', null, tile);
   if (owner < 0) {
     if (landCost(p, tile) > p.cash) notice(c, seat, 'noCash', tile);
     else s.stack.push({ k: 'askBuy', tile });
@@ -1151,6 +1176,7 @@ function act(c: Ctx, a: Action): void {
         build(c, s.cur, tile, a.lvl);
       }
       fire(c, s.cur, 'bought', null, tile);
+      fireOthers(c, s.cur, 'otherBought', tile);
       break;
     }
     case 'build': {

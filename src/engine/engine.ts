@@ -34,7 +34,7 @@ export function newGame(o: NewGame): GameState {
     players: Array.from({ length: n }, (): Player => ({
       cash: BAL.startCash[n], pos: 0, alive: true, laps: 0, jailed: false, jailTries: 0,
       space: false, seized: false, extra: false, augs: [], banned: [], cards: [], held: [], passes: 0,
-      teleportAt: 0, twiceAt: 0, proxyAt: 0, nudgeAt: 0, rerollAt: 0, fourthAt: 0, co: -1, cap: -1, stamps: 0, swap: false, redrawn: false, ghostUntil: 0, ghostHits: 0, out: 0,
+      teleportAt: 0, charterAt: 0, twiceAt: 0, proxyAt: 0, nudgeAt: 0, rerollAt: 0, fourthAt: 0, co: -1, cap: -1, stamps: 0, swap: false, redrawn: false, ghostUntil: 0, ghostHits: 0, out: 0,
     })),
     owner: new Array<number>(SIZE).fill(-1), lvl: new Array<number>(SIZE).fill(0), dark: {}, dev: {}, buzz: {},
     fund: 0, bank: 0, deck: KEYS.map((k) => k.id), used: [], festival: -1, strike: -1, snowRound: -1,
@@ -312,9 +312,10 @@ function passStart(c: Ctx, exact: boolean): void {
     p.extra = true;
     emit(c, { e: 'extra', seat, why: 'nonstop' });
   }
-  // 날아온 턴에는 다시 예약하지 않는다. 그러면 매 턴 출발을 지나 끝없이 날 수 있다
-  if (flag(p, 'charter') && !s.noExtra) {
+  // 라운드 간격이 없으면 출발 바로 앞에 내려 두세 라운드마다 출발을 지날 수 있다
+  if (flag(p, 'charter') && s.round >= p.charterAt) {
     p.space = true;
+    p.charterAt = s.round + AUG.charterEvery;
     emit(c, { e: 'augUse', seat, id: flagAug('charter'), tile: 0 });
     emit(c, { e: 'space', seat });
   }

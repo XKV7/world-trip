@@ -9,6 +9,8 @@ import type { GameState, MoneyWhy, Player } from './types';
 
 /** 유일한 반올림 */
 export const round = (x: number): number => Math.floor(x + 0.5);
+/** 요금 상한제: 한 번에 내는 통행료의 상한 */
+export const tollCap = (inflation: number): number => round(AUG.tollCap * inflation);
 
 export interface TollCtx { s: GameState; tile: number; owner: number; monopoly: boolean; held: number; lvl: number }
 
@@ -83,7 +85,7 @@ const NUM: { [H in NumHook]: readonly (readonly [AugId, (v: number, ctx: NumHook
   tollOwed: [
     ['underdog', (v, c) => (c.last() ? round(v * (1 - AUG.underdogOff)) : v)],
     ['coupon', (v) => Math.max(1, v - AUG.couponOff)],
-    ['ceiling', (v, c) => Math.min(v, round(AUG.tollCap * c.inflation))],
+    ['ceiling', (v, c) => Math.min(v, tollCap(c.inflation))],
   ],
   stampCash: [['stampfan', (v) => v * AUG.stampMult]],
   visitCash: [['grouptour', (v) => v * AUG.visitMult]],

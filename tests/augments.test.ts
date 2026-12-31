@@ -772,14 +772,15 @@ describe('새 증강 24종', () => {
     const g = play(withAug('charter')).land(1);
     expect(g.has('space')).toHaveLength(1);
     expect(g.p[0].space).toBe(true);
-    // 날아서 출발을 지나면 다시 예약되지 않는다
-    const s = withAug('charter');
-    s.players[0].pos = 50;
-    s.stack = [{ k: 'endTurn' }, { k: 'askSpace' }];
-    s.noExtra = true;
-    const h = play(s).do({ t: 'go', tile: 5 });
-    expect(h.has('pass')).toHaveLength(1);
-    expect(h.p[0].space).toBe(false);
+    expect(g.p[0].charterAt).toBe(g.s.round + AUG.charterEvery);
+    // 정해진 라운드가 지나기 전에는 출발을 또 지나도 예약되지 않는다
+    for (const [wait, booked] of [[1, false], [0, true]] as const) {
+      const s = withAug('charter');
+      s.players[0].charterAt = s.round + wait;
+      const h = play(s).land(1);
+      expect(h.has('pass')).toHaveLength(1);
+      expect(h.p[0].space).toBe(booked);
+    }
   });
   it('megacity', () => {
     const s = withAug('megacity');

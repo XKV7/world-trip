@@ -113,6 +113,7 @@ export const AUG = {
   runway: 3,
   revive: 120,
   teleportEvery: 7,
+  charterEvery: 7,
   proxyEvery: 5,
   /** 한 끗 차이를 쓴 뒤 다시 쓸 때까지의 라운드 (1이면 매 턴) */
   nudgeEvery: 4,

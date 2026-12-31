@@ -5,7 +5,7 @@ import { DISRUPTS } from '../data/disrupts';
 import {
   assets, handLimit, hasMonopoly, inflation, isDark, landmarkRound, maxLevel, maxRounds, owned, passCount, stampCount, tollOf, valueAt, visitCash,
 } from '../engine/calc';
-import { regionsHeld } from '../engine/hooks';
+import { regionsHeld, tollCap } from '../engine/hooks';
 import type { GameState } from '../engine/types';
 import type { Seat } from '../net/session';
 import { REGION_COLORS, SEATS } from '../view/palette';
@@ -231,10 +231,11 @@ export function augRow(s: GameState, seat: number, a: AugId): HTMLElement {
   const p = s.players[seat];
   const d = AUG_BY_ID[a];
   const wait = (at: number): string => (s.round < at ? ` (${at}라운드부터)` : ' (지금 가능)');
-  const extra = a === 'teleport' ? wait(p.teleportAt) : a === 'proxy' ? wait(p.proxyAt) : a === 'nudge' ? wait(p.nudgeAt) : a === 'reroll' ? wait(p.rerollAt) : a === 'fourth' ? wait(p.fourthAt)
+  const extra = a === 'teleport' ? wait(p.teleportAt) : a === 'charter' ? wait(p.charterAt) : a === 'proxy' ? wait(p.proxyAt) : a === 'nudge' ? wait(p.nudgeAt) : a === 'reroll' ? wait(p.rerollAt) : a === 'fourth' ? wait(p.fourthAt)
     : a === 'coown' ? (p.co >= 0 ? ` (${BOARD[p.co].name})` : p.co === -2 ? ' (고를 도시를 기다림)' : ' (끝남)')
     : a === 'capital' ? (p.cap >= 0 ? ` (${BOARD[p.cap].name})` : p.cap === -2 ? ' (고를 도시를 기다림)' : ' (끝남)')
     : a === 'swap' ? (p.swap ? ' (아직 안 씀)' : ' (씀)')
+    : a === 'ceiling' ? ` (지금 상한 ${won(tollCap(inflation(s.round, s.mode)))})`
     : a === 'globe' ? ` (지금 ${regionsHeld(s, seat)}개 지역)` : '';
   return h('li', { class: `aug t${d.tier}` }, h('em', {}, TIER_NAMES[d.tier]), h('b', {}, d.name), h('span', {}, d.text + extra));
 }

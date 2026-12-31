@@ -89,7 +89,7 @@ export class GameScreen {
     this.applySettings();
     this.layout();
     this.stage.focus(this.shown.players[this.shown.cur].pos);
-    this.stage.rig.set(this.stage.rig.portrait ? 'follow' : 'full');
+    this.stage.rig.set(this.stage.rig.close ? 'follow' : 'full');
     this.stage.rig.snap();
     this.decide();
   }

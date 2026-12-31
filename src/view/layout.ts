@@ -1,4 +1,4 @@
-/** 보드 좌표. x 오른쪽, z 화면 아래쪽. 트레이는 34×16, 칸은 바깥으로 1.5 깊이 */
+/** 보드 좌표. x 오른쪽, z 화면 아래쪽. 트레이는 51×24, 칸은 바깥으로 1.5 깊이 */
 import { FUND, JAIL, SIZE, SPACE } from '../data/board';
 
 export const IN_W = JAIL - 1;
@@ -7,7 +7,7 @@ export const DEPTH = 1.5;
 export const OUT_W = IN_W + DEPTH * 2;
 export const OUT_H = IN_H + DEPTH * 2;
 /** 도시 이름이 인쇄되는 바깥 테두리 폭. 북쪽은 건물 뒤로 이름이 숨지 않게 더 넓다 */
-export const FRAME = { n: 3.2, s: 2.1, e: 2.4, w: 2.4 } as const;
+export const FRAME = { n: 3.2, s: 2.7, e: 2.6, w: 2.6 } as const;
 export const BOARD_BOX = {
   x0: -OUT_W / 2 - FRAME.w, x1: OUT_W / 2 + FRAME.e, z0: -OUT_H / 2 - FRAME.n, z1: OUT_H / 2 + FRAME.s,
 } as const;

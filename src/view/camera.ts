@@ -9,7 +9,7 @@ const corners = [BB.x0, BB.x1].flatMap((x) => [BB.z0, BB.z1].map((z) => new THRE
 
 /** 세 가지 시점 + 손으로 돌리기와 확대 */
 export class CameraRig {
-  readonly cam = new THREE.PerspectiveCamera(FOV, 1, 0.5, 220);
+  readonly cam = new THREE.PerspectiveCamera(FOV, 1, 0.5, 480);
   mode: CamMode = 'full';
   auto = true;
   insets: Insets = { top: 0, right: 0, bottom: 0, left: 0 };
@@ -28,6 +28,9 @@ export class CameraRig {
   private started = false;
 
   get portrait(): boolean { return this.w < this.h * 0.8; }
+  /** 전체를 비추면 칸이 24픽셀보다 작아져 읽기 어려운 화면. 평소에 말을 따라간다 */
+  get close(): boolean { return this.portrait || this.tilePx < 24; }
+  private tilePx = 99;
   get azimuth(): number { return this.az; }
   get distance(): number { return this.dist; }
   get lookAt(): THREE.Vector3 { return this.target; }
@@ -37,9 +40,10 @@ export class CameraRig {
     this.h = h;
     this.cam.aspect = w / h;
     this.cam.updateProjectionMatrix();
+    this.measure();
     this.solve();
   }
-  setInsets(i: Insets): void { this.insets = i; this.solve(); }
+  setInsets(i: Insets): void { this.insets = i; this.measure(); this.solve(); }
 
   /** 자동 전환. 자동이 꺼져 있으면 무시한다. */
   suggest(m: CamMode): void { if (this.auto) this.set(m); }
@@ -73,6 +77,11 @@ export class CameraRig {
     this.solve();
   }
 
+  private measure(): void {
+    this.goal.target.set(0, 0, 0);
+    this.tilePx = this.h / (2 * Math.tan((FOV / 2) * (Math.PI / 180)) * this.fit(0, 0.62));
+  }
+
   private solve(): void {
     const g = this.goal;
     const m = this.mode;
@@ -90,7 +99,7 @@ export class CameraRig {
       g.az = 0;
       g.pol = 0.78;
       g.target.copy(this.focus);
-      g.dist = this.portrait ? 15 : 13.5;
+      g.dist = this.portrait ? 15 : 17;
       // 화면 가운데를 HUD 여백만큼 옮긴다
       const k = (g.dist * Math.tan((FOV / 2) * (Math.PI / 180))) / this.h;
       g.target.z += (this.insets.bottom - this.insets.top) * k;
@@ -117,7 +126,7 @@ export class CameraRig {
     const { top, bottom, left, right } = this.insets;
     const v = new THREE.Vector3();
     let lo = 8;
-    let hi = 170;
+    let hi = 320;
     const place = (d: number): { x0: number; x1: number; y0: number; y1: number } => {
       this.pose(c, this.goal.target, az, pol, d);
       let x0 = 9, x1 = -9, y0 = 9, y1 = -9;

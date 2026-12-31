@@ -8,7 +8,7 @@ import { assets, clone, down, inflation, isDark, maxLevel, rank, sellGain, stamp
 import { apply, legalActions, matchOf, newGame, pending } from '../src/engine/engine';
 import { round } from '../src/engine/hooks';
 import type { GameState } from '../src/engine/types';
-import { aug, mk, own, play, region, S1, S2, S3, T } from './helpers';
+import { aug, mk, own, play, region, S1, S2, S3, T, tileOf } from './helpers';
 
 const testedKeys = new Set<string>();
 const key = (ids: string[], name: string, f: () => void): void => { ids.forEach((i) => testedKeys.add(i)); it(name, f); };
@@ -134,7 +134,7 @@ describe('열쇠', () => {
       expect(g.got('salary')).toBe(0);
     }
     const late = mk(); late.deck = ['goCruise'];
-    expect(play(late).land(T('크루즈') + 2).got('salary')).toBe(BAL.salary);
+    expect(play(late).land(tileOf('key', T('크루즈'))).got('salary')).toBe(BAL.salary);
   });
   key(['back2', 'back3'], '뒤로 이동', () => {
     expect(at('back2').p[0].pos).toBe(8);

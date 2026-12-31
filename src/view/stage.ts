@@ -45,6 +45,8 @@ export class Stage {
   onQuality: (q: Quality) => void = () => {};
   private look3: Shown | null = null;
 
+  private fog = new THREE.Fog('#d8b283', 90, 200);
+
   constructor(readonly canvas: HTMLCanvasElement, q: Quality) {
     this.quality = q;
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: q !== 'low', powerPreference: 'high-performance' });
@@ -52,7 +54,7 @@ export class Stage {
     this.renderer.toneMappingExposure = 1.02;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
     this.scene.background = new THREE.Color('#cf9f69');
-    this.scene.fog = new THREE.Fog('#d8b283', 60, 135);
+    this.scene.fog = this.fog;
     const lambert = q === 'low';
     const mat: Mat = (o = {}) => {
       if (!lambert) return new THREE.MeshStandardMaterial(o);
@@ -63,9 +65,9 @@ export class Stage {
     this.board = new BoardView(mat, this.tl, q === 'low' ? 1024 : 2048);
     this.dice = new DiceView(mat({ vertexColors: true, roughness: 0.35 }), this.tl);
     this.fx = new Fx(this.tl, this.vertex);
-    this.sun.position.set(-15, 26, 13);
+    this.sun.position.set(-22, 38, 19);
     const c = this.sun.shadow.camera;
-    c.left = -22; c.right = 22; c.top = 15; c.bottom = -15; c.near = 5; c.far = 60;
+    c.left = -32; c.right = 32; c.top = 22; c.bottom = -22; c.near = 5; c.far = 85;
     this.sun.shadow.bias = -0.0006;
     this.sun.shadow.normalBias = 0.03;
     this.scene.add(this.board.group, this.dice.mesh, this.fx.group, this.sun, this.hemi);
@@ -88,7 +90,7 @@ export class Stage {
     this.renderer.setPixelRatio(Math.min(devicePixelRatio, q === 'high' ? 2 : q === 'mid' ? 1.4 : 1));
     this.renderer.shadowMap.enabled = q !== 'low';
     this.sun.castShadow = q !== 'low';
-    const size = q === 'high' ? 2048 : 1024;
+    const size = q === 'high' ? 3072 : 1536;
     if (this.sun.shadow.mapSize.x !== size) {
       this.sun.shadow.mapSize.set(size, size);
       this.sun.shadow.map?.dispose();
@@ -202,6 +204,9 @@ export class Stage {
     this.watch(raw);
     this.tl.update(dt);
     this.rig.update(dt, this.time);
+    // 멀리서 전체를 볼 때도 보드가 안개에 잠기지 않게 한다
+    this.fog.near = this.rig.distance + 45;
+    this.fog.far = this.rig.distance + 150;
     this.board.update(dt);
     this.board.names.update(this.rig.azimuth);
     this.dice.update(dt);

@@ -5,7 +5,7 @@ import { BOARD, CITIES, REGION_TILES, SIZE } from '../data/board';
 import type { DisruptId } from '../data/disrupts';
 import { KEY_BY_ID } from '../data/keys';
 import {
-  assets, buildCost, buildTop, capTargets, cheapest, coTargets, handLimit, heldEscape, landCost, maxLevel, passCount, proxyReady, takeoverCost,
+  assets, buildCost, buildTop, capTargets, cheapest, coTargets, handLimit, heldEscape, landCost, maxLevel, passCount, proxyReady, stamped, takeoverCost,
   swapTargets, teleportReady, tollFor, tollOf, valueAt, visitCash, owned,
 } from '../engine/calc';
 import { actor, cardTargets, matchOf, pending } from '../engine/engine';
@@ -53,7 +53,7 @@ export function landingValue(s: GameState, seat: number, tile: number): number {
     case 'trap': return v + 8;
     default: {
       const o = s.owner[tile];
-      if (t.region >= 0 && !(p.stamps & (1 << t.region))) v += BAL.stampCash;
+      if (t.region >= 0 && !stamped(p, t.region)) v += BAL.stampCash;
       // 기사회생을 기다리는 사람을 도와주지 않는다
       if (o >= 0 && !s.players[o].alive) return v - 20 * (1 + s.players[o].ghostHits);
       if (o >= 0 && o !== seat) {

@@ -94,6 +94,7 @@ function attempt(count: number, th: Throw, seed: number): DiceTrack | null {
         })
         .setLinvel(Math.sin(a) * p, 1 + r() * 2, -Math.cos(a) * p)
         .setAngvel({ x: -10 - r() * 14, y: (r() - 0.5) * 16, z: (r() - 0.5) * 20 })
+        .setLinearDamping(1.1) // 트레이가 넓어서, 멈출 때까지 화면 밖으로 굴러가지 않게
         .setCcdEnabled(true),
     );
     world.createCollider(RAPIER.ColliderDesc.roundCuboid(HALF - R, HALF - R, HALF - R, R).setRestitution(0.32).setFriction(0.55).setDensity(1), b);

@@ -11,7 +11,7 @@ import {
   assets, buildCost, buildTop, canSwap, capTargets, cheapest, clone, coTargets, down, handLimit,
   hasMonopoly, heldEscape, heldPass, inflation, isDark, isBehind, owedCtx,
   landCost, liquidation, maxLevel, maxRounds, passCount, proxyReady, rank, sellGain, takeoverCost, teleportReady, tierRow,
-  swapTargets, tollFor, tollOf, stampCount, valueAt, working, owned, visitCash, fourthReady, nudgeReady, rerollReady,
+  swapTargets, tollFor, tollOf, STAMP, stampCount, stamped, valueAt, working, owned, visitCash, fourthReady, nudgeReady, rerollReady,
 } from './calc';
 import {
   cardsOnGain, cardsOnPass, cardsOnVictim, cashHook, flag, flagAug, fold, foldIds, NOT_AT_START, passesOnGain, passesOnLap, regionsHeld, round,
@@ -956,8 +956,8 @@ function arrive(c: Ctx): void {
 /** 처음 온 지역이면 여권에 도장을 찍는다 */
 function stamp(c: Ctx, seat: number, region: number): void {
   const p = c.s.players[seat];
-  if (p.stamps & (1 << region)) return;
-  p.stamps |= 1 << region;
+  if (stamped(p, region)) return;
+  p.stamps += STAMP[region];
   pay(c, 'bank', seat, fold(p, 'stampCash', BAL.stampCash, null), 'stamp', p.pos);
   if (stampCount(p) % BAL.stampSet === 0) pay(c, 'bank', seat, fold(p, 'stampCash', BAL.stampSetCash, null), 'stampSet', p.pos);
 }

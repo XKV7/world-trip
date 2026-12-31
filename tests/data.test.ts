@@ -9,30 +9,31 @@ import { REGION_COLORS } from '../src/view/palette';
 const count = (k: string): number => BOARD.filter((t) => t.kind === k).length;
 
 describe('데이터', () => {
-  it('보드는 104칸, 도시 72, 교통 4', () => {
+  it('보드는 154칸, 도시 108, 교통 4', () => {
     expect(BOARD).toHaveLength(SIZE);
-    expect(SIZE).toBe(104);
-    expect(CITIES).toHaveLength(72);
+    expect(SIZE).toBe(154);
+    expect(CITIES).toHaveLength(108);
     expect(TRANSPORTS).toHaveLength(4);
     expect([BOARD[0].kind, BOARD[JAIL].kind, BOARD[FUND].kind, BOARD[SPACE].kind]).toEqual(['start', 'jail', 'fund', 'space']);
-    expect([JAIL, FUND, SPACE]).toEqual([35, 52, 87]);
-    expect([count('lab'), count('tax'), count('fee')]).toEqual([2, 1, 1]);
-    expect(count('city') + count('transport') + count('key') + count('trap') + 8).toBe(104);
+    expect([JAIL, FUND, SPACE]).toEqual([52, 77, 129]);
+    expect([count('lab'), count('tax'), count('fee')]).toEqual([4, 2, 2]);
+    expect(count('city') + count('transport') + count('key') + count('trap') + 12).toBe(154);
     // 마주 보는 변의 칸 수가 같아야 네모가 된다
-    expect([FUND - JAIL, SIZE - SPACE]).toEqual([17, 17]);
+    expect([FUND - JAIL, SIZE - SPACE]).toEqual([25, 25]);
     expect(SPACE - FUND).toBe(JAIL);
   });
-  it('지역 24개가 도시 3개씩', () => {
-    expect(REGIONS).toHaveLength(24);
+  it('지역 36개가 도시 3개씩', () => {
+    expect(REGIONS).toHaveLength(36);
     for (const r of REGION_TILES) {
       expect(r).toHaveLength(3);
       // 지역 이름을 한 변에 인쇄하므로 모서리를 넘지 않는다
       expect(new Set(r.map((t) => [JAIL, FUND, SPACE].filter((c) => t > c).length)).size).toBe(1);
     }
-    expect(REGION_COLORS).toHaveLength(24);
-    expect(new Set(CITIES.map((t) => BOARD[t].name)).size).toBe(72);
+    expect(REGION_COLORS).toHaveLength(36);
+    expect(new Set(REGION_COLORS).size).toBe(36);
+    expect(new Set(CITIES.map((t) => BOARD[t].name)).size).toBe(108);
   });
-  it('랜드마크 72종: 도시마다 하나씩, 모두 다르고 옆 칸을 넘지 않는다', () => {
+  it('랜드마크 108종: 도시마다 하나씩, 모두 다르고 옆 칸을 넘지 않는다', () => {
     const names = CITIES.map((t) => BOARD[t].name);
     expect(Object.keys(LANDMARKS).sort()).toEqual([...names].sort());
     const shapes = names.map((n) => {
@@ -44,7 +45,7 @@ describe('데이터', () => {
       return Array.from(g.getAttribute('position').array.slice(0, 6000), (v) => v.toFixed(3)).join();
     });
     expect(LIMIT * 1.18).toBeLessThan(0.5);
-    expect(new Set(shapes).size).toBe(72);
+    expect(new Set(shapes).size).toBe(108);
   });
   it('열쇠 34장: 이동 12, 받기 11, 내기 7, 보관 4', () => {
     expect(KEYS).toHaveLength(34);

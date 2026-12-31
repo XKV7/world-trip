@@ -1,11 +1,17 @@
-import { AUG_BY_ID, TIER_NAMES } from '../data/augments';
+import { AUG_BY_ID, type AugId, TIER_NAMES } from '../data/augments';
 import { BAL, MODES } from '../data/balance';
+import { BOARD, CITIES, REGIONS, SIZE, TRANSPORTS } from '../data/board';
 import type { Stage } from '../view/stage';
 import { tierOdds } from '../engine/calc';
 import { btn, h } from './dom';
 import { guessQuality, saveSettings, settings } from './settings';
 import { sound } from './sound';
 import { oddsText } from './text';
+
+/** 숫자가 최근에 바뀐 증강. 설명은 증강 데이터에서 그대로 가져와 어긋나지 않는다 */
+const CHANGED: readonly AugId[] = ['punctual', 'charter', 'ceiling', 'phoenix'];
+const ODDS = oddsText(tierOdds(BAL.tiers)).map((v, t) => `${TIER_NAMES[t]} ${v}`).join(', ');
+const LABS = BOARD.filter((t) => t.kind === 'lab').length;
 
 /** 설정과 나가기 */
 export function menuPanel(stage: Stage, changed: () => void, leave: (() => void) | null, code = ''): HTMLElement {
@@ -38,6 +44,12 @@ export function menuPanel(stage: Stage, changed: () => void, leave: (() => void)
       stage.autoQuality = v === 'auto';
       stage.setQuality(v === 'auto' ? guessQuality() : v);
     }),
+    h('details', { class: 'help' }, h('summary', {}, '최근에 바뀐 숫자'),
+      h('ul', {},
+        h('li', {}, `보드 ${SIZE}칸: 지역 ${REGIONS.length}곳, 도시 ${CITIES.length}곳, 교통 ${TRANSPORTS.length}곳, 증강 연구소 ${LABS}곳. 도시마다 랜드마크가 다르다.`),
+        h('li', {}, `증강 확률: ${ODDS}. 시작 증강부터 끝까지 똑같다.`),
+        h('li', {}, '증강 다시 뽑기: 한 게임에 1번. 받지 않고 넘어갈 수도 있다.'),
+        ...CHANGED.map((id) => h('li', {}, `${AUG_BY_ID[id].name} (${TIER_NAMES[AUG_BY_ID[id].tier]}): ${AUG_BY_ID[id].text}`)))),
     h('details', { class: 'help' }, h('summary', {}, '조작과 규칙 요약'),
       h('ul', {},
         h('li', {}, '보드: 마우스 끌기 회전, 오른쪽 끌기 이동, 휠 확대. 손가락 하나 이동, 둘 확대와 회전.'),
@@ -51,7 +63,7 @@ export function menuPanel(stage: Stage, changed: () => void, leave: (() => void)
         h('li', {}, '차례는 판마다 무작위로 정한다. 위쪽 이름표가 차례 순서다.'),
         h('li', {}, '주사위 3개가 모두 같으면 한 턴 더. 무인도에서는 2개만 같아도 나온다.'),
         h('li', {}, `${BAL.inflationFrom}라운드부터 ${BAL.inflationEvery}라운드마다 물가가 ${Math.round(BAL.inflationStep * 100)}%씩 올라 통행료가 비싸진다. ${BAL.newsEvery}라운드마다 세계 뉴스가 나온다. '${MODES.last.name}'는 ${BAL.lateAfter}라운드 뒤로 라운드마다 ${Math.round((BAL.lateGrow - 1) * 100)}%씩 더 오르고, ${MODES.last.rounds}라운드가 지나면 총자산이 가장 많은 사람이 이긴다.`),
-        h('li', {}, `증강 후보는 한 장마다 ${oddsText(tierOdds(BAL.tiers)).map((v, t) => `${TIER_NAMES[t]} ${v}`).join(', ')} 확률로 나온다. 마음에 드는 것이 없으면 받지 않아도 된다. 다시 뽑기는 한 게임에 한 번만 쓴다. 상대가 가진 증강은 나오지 않고, ${AUG_BY_ID.copycat.name}로만 똑같이 가질 수 있다.`))),
+        h('li', {}, `증강 후보는 한 장마다 ${ODDS} 확률로 나온다. 마음에 드는 것이 없으면 받지 않아도 된다. 다시 뽑기는 한 게임에 한 번만 쓴다. 상대가 가진 증강은 나오지 않고, ${AUG_BY_ID.copycat.name}로만 똑같이 가질 수 있다.`))),
     leave ? btn('게임 나가기', () => { close(); leave(); }, 'wide danger') : null,
   ));
   wrap.addEventListener('click', (e) => { if (e.target === wrap) close(); });

@@ -82,7 +82,7 @@ export class BoardView {
     void this.names.load();
     // 책상
     const wood = woodTexture();
-    const desk = new THREE.Mesh(new THREE.PlaneGeometry(150, 150), mat({ map: wood, roughness: 0.75 }));
+    const desk = new THREE.Mesh(new THREE.PlaneGeometry(230, 230), mat({ map: wood, roughness: 0.75 }));
     desk.rotation.x = -Math.PI / 2;
     desk.position.y = -0.75;
     desk.receiveShadow = true;

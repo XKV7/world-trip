@@ -276,7 +276,7 @@ export class Prompt {
       info.textContent = `${b.name}${o >= 0 ? ` · ${this.name(o)}${b.kind === 'city' ? ` · ${LEVELS[s.lvl[t]]}` : ''} · 통행료 ${won(tollOf(s, t))}` : b.price ? ` · 빈 땅 · ${won(b.price)}` : ''}`;
       this.stage.board.select(t);
       this.stage.focus(t);
-      if (follow && this.stage.rig.portrait) this.stage.rig.suggest('follow');
+      if (follow && this.stage.rig.close) this.stage.rig.suggest('follow');
     };
     const step = (d: number): void => pickTile(list[(list.indexOf(cur) + d + list.length) % list.length], true);
     const el = this.ticket(title, '보드에서 칸을 누르거나 버튼으로 옮긴다', [

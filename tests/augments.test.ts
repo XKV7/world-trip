@@ -7,7 +7,7 @@ import { cardTargets, applyFast, newGame } from '../src/engine/engine';
 import { decide } from '../src/ai/policy';
 import { seeded } from '../src/ai/rand';
 import type { GameState, Task } from '../src/engine/types';
-import { aug, mk, own, play, Play, region, S0, S1, S2, S3, S4, T } from './helpers';
+import { aug, LAB, mk, own, play, Play, region, S0, S1, S2, S3, S4, T, TRAP } from './helpers';
 
 const tested = new Set<AugId>();
 const it = (id: AugId, f: () => void): void => { tested.add(id); vit(`${AUG_BY_ID[id].name}`, f); };
@@ -110,8 +110,8 @@ describe('증강 실버', () => {
   });
   it('alley', () => {
     const s = withAug('alley');
-    own(s, 0, '알마티', 1); own(s, 0, '바쿠', 1);
-    expect(tollOf(s, T('알마티'))).toBe(AUG.alleyMult * Math.round(BOARD[T('알마티')].price * BAL.toll[1]));
+    own(s, 0, '타슈켄트', 1); own(s, 0, '바쿠', 1);
+    expect(tollOf(s, T('타슈켄트'))).toBe(AUG.alleyMult * Math.round(BOARD[T('타슈켄트')].price * BAL.toll[1]));
     expect(tollOf(s, T('바쿠'))).toBe(Math.round(BOARD[T('바쿠')].price * BAL.toll[1])); // 20만 넘는 땅에는 안 붙는다
   });
   it('doublecheck', () => {
@@ -329,8 +329,7 @@ describe('증강 프리즘', () => {
     s.stack = [{ k: 'endTurn' }, { k: 'askTurn' }];
     s.cur = 2;
     const g = play(s);
-    g.s.players[2].pos = 13;
-    g.roll(1, 2, 4); // 20번 방해 칸
+    g.land(TRAP);
     expect(g.k).toBe('askNews');
     const t = g.s.stack.at(-1) as Extract<Task, { k: 'askNews' }>;
     expect(t.seat).toBe(2); // 총자산이 낮은 쪽
@@ -342,7 +341,7 @@ describe('증강 프리즘', () => {
   it('jury', () => {
     const g = play(withAug('jury')).land(3);
     expect((g.s.stack.at(-1) as Extract<Task, { k: 'askAug' }>).choices).toHaveLength(5);
-    const lab = play(withAug('jury')).land(15);
+    const lab = play(withAug('jury')).land(LAB);
     expect((lab.s.stack.at(-1) as Extract<Task, { k: 'askAug' }>).choices).toHaveLength(3);
   });
   it('coown', () => {
@@ -377,7 +376,7 @@ vit('증강: 시작 때 1개, 최대 8개, 중복 없음, 가득 차면 30만', 
   expect(g.p.every((p) => p.augs.length === 1)).toBe(true);
   const full = mk();
   full.players[0].augs = ['escape', 'meal', 'raiser', 'chain', 'alley', 'used', 'taxfree', 'tycoon'];
-  expect(play(full).land(15).p[0].cash).toBe(1030);
+  expect(play(full).land(LAB).p[0].cash).toBe(1030);
 });
 
 describe('증강 전설', () => {
@@ -469,7 +468,7 @@ describe('증강 전설', () => {
       const next = (round: number): Play => {
         const s = clone(g.s);
         s.round = round; s.cur = s.order[n - 1]; s.stack = [{ k: 'endTurn' }, { k: 'askTurn' }];
-        return play(s).land(20);
+        return play(s).land(TRAP);
       };
       expect(next(last - 1).s.owner[T('하노이')]).toBe(0);
       const e = next(last);
@@ -571,7 +570,7 @@ describe('증강 추가분', () => {
   it('subscriber', () => {
     const s = withAug('subscriber');
     s.round = 3; s.cur = 1; s.stack = [{ k: 'endTurn' }, { k: 'askTurn' }];
-    const g = play(s).land(20);
+    const g = play(s).land(TRAP);
     expect(g.has('news')).toHaveLength(1);
     expect(g.got('subscriber', 0)).toBe(AUG.newsCash);
     expect(g.got('subscriber', 1)).toBe(0);
@@ -671,7 +670,7 @@ describe('증강 추가분', () => {
     for (let i = 0; i < 60; i++) {
       s.rng = i;
       s.stack = [{ k: 'endTurn' }, { k: 'askTurn' }];
-      const c = (play(s).land(15).s.stack.at(-1) as Extract<Task, { k: 'askAug' }>).choices;
+      const c = (play(s).land(LAB).s.stack.at(-1) as Extract<Task, { k: 'askAug' }>).choices;
       expect(c.every((a) => AUG_BY_ID[a].tier > 0)).toBe(true);
     }
   });
@@ -722,7 +721,7 @@ describe('새 증강 24종', () => {
     const s = withAug('savings');
     s.cur = 1;
     s.stack = [{ k: 'endTurn' }, { k: 'askTurn' }];
-    expect(play(s).land(20).got('savings', 0)).toBe(AUG.savings);
+    expect(play(s).land(TRAP).got('savings', 0)).toBe(AUG.savings);
   });
   it('sturdy', () => {
     const s = withAug('sturdy');
@@ -941,7 +940,7 @@ describe('출발, 주사위, 통행료에 얹히는 12종', () => {
     s.players[0].cards = ['mine', 'typhoon'];
     s.cur = 1;
     s.stack = [{ k: 'endTurn' }, { k: 'askTurn' }];
-    expect(play(s).land(20).got('collector', 0)).toBe(2 * AUG.collectorCash);
+    expect(play(s).land(TRAP).got('collector', 0)).toBe(2 * AUG.collectorCash);
   });
   it('oldtown', () => {
     const s = withAug('oldtown');
@@ -964,7 +963,7 @@ describe('출발, 주사위, 통행료에 얹히는 12종', () => {
     s.round = 39;
     s.cur = 1;
     s.stack = [{ k: 'endTurn' }, { k: 'askTurn' }];
-    expect(play(s).land(20).got('pension', 0)).toBe(Math.round(40 / AUG.pensionDiv));
+    expect(play(s).land(TRAP).got('pension', 0)).toBe(Math.round(40 / AUG.pensionDiv));
   });
   it('flyer', () => {
     const s = withAug('flyer');
@@ -1011,7 +1010,7 @@ describe('비율을 1:2:4로 맞춘 16종', () => {
       s.players[0].cash = cash;
       s.cur = 1;
       s.stack = [{ k: 'endTurn' }, { k: 'askTurn' }];
-      return play(s).land(20).got('allowance', 0);
+      return play(s).land(TRAP).got('allowance', 0);
     };
     expect([AUG.allowanceBelow - 1, AUG.allowanceBelow].map(got)).toEqual([AUG.allowanceCash, 0]);
   });
@@ -1069,14 +1068,14 @@ vit('수도와 맞교환은 도시가 생기면 내 턴 시작에 고른다', ()
   own(cap.s, 0, '서울');
   cap.s.cur = 1;
   cap.s.stack = [{ k: 'endTurn' }, { k: 'askTurn' }];
-  cap.land(20);
+  cap.land(TRAP);
   expect([cap.s.cur, cap.k]).toEqual([0, 'askCap']);
   const sw = take(mk(), 'swap');
   expect(sw.p[0].swap).toBe(true);
   own(sw.s, 0, '하노이'); own(sw.s, 1, '서울');
   sw.s.cur = 1;
   sw.s.stack = [{ k: 'endTurn' }, { k: 'askTurn' }];
-  sw.land(20);
+  sw.land(TRAP);
   expect([sw.s.cur, sw.k]).toEqual([0, 'askSwap']);
   sw.do({ t: 'pass' });
   expect([sw.p[0].swap, sw.k]).toEqual([false, 'askTurn']);

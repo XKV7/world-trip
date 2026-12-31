@@ -80,7 +80,7 @@ export class Names {
     const all = BOARD.map((t) => t.name).join('') + REGIONS.join('');
     try { await document.fonts.load(`60px 'Jua'`, all); } catch { /* 기본 글꼴로 그린다 */ }
     const a = new Atlas();
-    // 같은 이름은 한 번만 그리고, 높이가 비슷한 것끼리 모아 그려야 104칸이 한 장에 들어간다
+    // 같은 이름은 한 번만 그리고, 높이가 비슷한 것끼리 모아 그려야 154칸이 한 장에 들어간다
     const each = (draw: (name: string, color: string) => Cell): Cell[] => {
       const done = new Map<string, Cell>();
       return BOARD.map((t) => {
@@ -143,7 +143,7 @@ export class Names {
       const frame = o.x ? (o.x > 0 ? FRAME.e : FRAME.w) : o.z > 0 ? FRAME.s : FRAME.n;
       // 건물 뒤에 놓이는 쪽은 건물 높이만큼 더 띄운다
       const far = o.x * d.x + o.z * d.z < -0.5;
-      const gap = p.corner ? 0.1 : far ? Math.max(0.12, frame - 2.1) : side ? 0.42 : 0.12;
+      const gap = p.corner ? 0.1 : far ? Math.max(0.12, frame - 2.7) : side ? 0.42 : 0.12;
       const room = frame - gap - 0.32;
       // 비스듬히 보면 눌려 보이므로 화면 세로 방향을 조금 늘린다
       let w: number;

@@ -75,7 +75,7 @@ export class Director {
         dice.hide();
         stage.arrange(ev.view);
         stage.focus(ev.view.players[ev.seat].pos);
-        rig.suggest(rig.portrait ? 'follow' : 'full');
+        rig.suggest(rig.close ? 'follow' : 'full');
         sound.play('turn');
         await this.show(ev.extra ? '한 턴 더!' : `${this.name(ev.seat)}의 차례`, '', this.mine(ev.seat) ? 500 : 420, false, ev.seat);
         break;
@@ -109,7 +109,7 @@ export class Director {
         const tk = stage.tokens[ev.seat];
         this.clearSum();
         stage.focus(ev.from);
-        if (tl.speed < 4 || rig.portrait) rig.suggest('follow');
+        if (tl.speed < 4 || rig.close) rig.suggest('follow');
         if (ev.mode === 'walk' || ev.mode === 'back') {
           await tl.wait(160);
           tk.play('walk');
@@ -125,12 +125,12 @@ export class Director {
           sound.play('fly');
           tk.play('joy');
           rig.suggest('full');
-          for (let i = 1; i <= 13; i++) await tk.hop((ev.from + i * (SIZE / 13)) % SIZE, 125, 1.6);
+          for (let i = 1; i <= 14; i++) await tk.hop((ev.from + i * (SIZE / 14)) % SIZE, 125, 1.6);
           tk.play('idle');
         } else {
           sound.play(ev.mode === 'jail' ? 'bad' : 'fly');
           const to = ev.path[ev.path.length - 1];
-          rig.suggest(rig.portrait ? 'follow' : 'full');
+          rig.suggest(rig.close ? 'follow' : 'full');
           stage.focus(to);
           await tk.hop(to, 850, 5);
           fx.dust(to, 8);
@@ -159,7 +159,7 @@ export class Director {
       case 'level': {
         if (ev.why === 'typhoon') {
           sound.play('wind');
-          rig.suggest(rig.portrait ? 'follow' : 'full');
+          rig.suggest(rig.close ? 'follow' : 'full');
           stage.focus(ev.tile);
           if (tl.instant) break;
           await fx.typhoon(ev.tile, () => { rig.shake(0.5); void board.setLevel(ev.tile, ev.to, 'blow'); });
@@ -229,7 +229,7 @@ export class Director {
         const d = DISRUPTS[ev.card];
         sound.play('card');
         const where = ev.target >= 0 ? this.name(ev.target) : ev.tile >= 0 ? BOARD[ev.tile].name : '';
-        if (ev.tile >= 0) { stage.focus(ev.tile); rig.suggest(rig.portrait ? 'follow' : 'full'); }
+        if (ev.tile >= 0) { stage.focus(ev.tile); rig.suggest(rig.close ? 'follow' : 'full'); }
         await this.show(d.name, `${this.name(ev.seat)} → ${ev.tile >= 0 && ev.target >= 0 ? `${where}의 ${BOARD[ev.tile].name}` : where}`, 850, false, ev.seat);
         if (ev.card === 'mine' || ev.card === 'barricade') { board.syncDevices(ev.view); await fx.light(ev.tile, '#ff8a5a', 500); }
         if (ev.card === 'blackout') { sound.play('power'); fx.spark(ev.tile); board.syncDark(ev.view); await tl.wait(500); }
@@ -367,7 +367,7 @@ export class Director {
     const { stage, tl } = this;
     const { fx, rig } = stage;
     const n = NEWS[id];
-    rig.suggest(rig.portrait && region >= 0 ? 'follow' : 'full');
+    rig.suggest(rig.close && region >= 0 ? 'follow' : 'full');
     if (region >= 0) stage.focus(REGION_TILES[region][1]);
     sound.play('news');
     const wait = this.show(`세계 뉴스: ${region >= 0 ? REGIONS[region] + ' ' : ''}${n.name}`, n.text, 1900, true);

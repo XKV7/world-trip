@@ -1,6 +1,6 @@
 /** 상태를 바꾸지 않는 계산. 화면 미리보기와 AI도 이 함수들만 쓴다. */
 import { BAL, MODES, type ModeId } from '../data/balance';
-import { BOARD, CITIES, SIZE } from '../data/board';
+import { BOARD, CITIES, REGIONS, SIZE } from '../data/board';
 import { flag, fold, heldInRegion, round } from './hooks';
 import type { GameState, Player } from './types';
 
@@ -97,9 +97,12 @@ export const visitCash = (s: GameState, tile: number): number =>
   fold(s.players[s.owner[tile]], 'visitCash', Math.min(BAL.visitMax, round(tollOf(s, tile) * BAL.visitRate)), null);
 export function stampCount(p: Player): number {
   let n = 0;
-  for (let b = p.stamps; b; b &= b - 1) n++;
+  for (let b = p.stamps; b > 0; b = Math.floor(b / 2)) n += b % 2;
   return n;
 }
+/** 지역 도장의 자릿값. 지역이 32개를 넘어 비트 연산(32비트)을 쓰지 않는다 */
+export const STAMP: readonly number[] = REGIONS.reduce<number[]>((a, _, i) => [...a, i ? a[i - 1] * 2 : 1], []);
+export const stamped = (p: Player, region: number): boolean => Math.floor(p.stamps / STAMP[region]) % 2 === 1;
 /** 총자산이 살아 있는 사람 중 가장 적은가 (같아도 꼴찌로 친다) */
 export function isLast(s: GameState, seat: number): boolean {
   const mine = assets(s, seat);

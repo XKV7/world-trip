@@ -1,6 +1,6 @@
 import type { AugId } from '../src/data/augments';
 import { BAL } from '../src/data/balance';
-import { BOARD, REGIONS, SIZE, tileByName } from '../src/data/board';
+import { BOARD, REGIONS, SIZE, tileByName, type TileKind } from '../src/data/board';
 import type { DisruptId } from '../src/data/disrupts';
 import { clone } from '../src/engine/calc';
 import { apply, legalActions, newGame, pending } from '../src/engine/engine';
@@ -43,6 +43,11 @@ export function rig(s: GameState, dice: number[]): void {
   throw new Error('시드를 못 찾음');
 }
 
+/** 어떤 종류의 칸: from번부터 처음 나오는 것. 7칸 앞에서 출발해도 출발 칸을 지나지 않게 8번부터 찾는다 */
+export const tileOf = (kind: TileKind, from = 8): number => BOARD.findIndex((t, i) => i >= from && t.kind === kind);
+export const TRAP = tileOf('trap');
+export const LAB = tileOf('lab');
+
 export class Play {
   s: GameState;
   ev: Ev[] = [];
@@ -71,7 +76,7 @@ export class Play {
   /** 열쇠 덱 맨 위에 카드를 올리고 열쇠 칸에 도착 */
   key(...cards: string[]): this {
     this.s.deck = this.s.deck.filter((c) => !cards.includes(c)).concat(cards.slice().reverse());
-    return this.land(10);
+    return this.land(tileOf('key'));
   }
   card(card: DisruptId, x: { tile?: number; seat?: number }): this {
     this.s.players[this.s.cur].cards.push(card);

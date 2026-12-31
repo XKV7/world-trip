@@ -60,7 +60,7 @@ export class GameScreen {
       this.select(tile);
       this.hud.tileSheet(this.shown, tile, () => this.select(-1));
     };
-    stage.onCompass = (x, y) => this.tapCompass(x, y);
+    stage.onCompass = () => this.tapCompass();
     stage.onFrame = () => this.drawLabels();
     this.controls();
     this.begin();
@@ -158,17 +158,16 @@ export class GameScreen {
 
   private dockWatch = new ResizeObserver(() => { if (!this.dead) this.layout(); });
 
-  /** 숨은 행동. 내 차례에만 되고, 한 사람 화면에만 작은 표시가 뜬다 */
+  /** 숨은 행동. 내 차례에만 되고, 화면에는 아무 표시도 하지 않는다 */
   private taps = 0;
   private tapAt = 0;
-  private tapCompass(x: number, y: number): void {
+  private tapCompass(): void {
     const now = performance.now();
     this.taps = now - this.tapAt < SECRET.compassGap ? this.taps + 1 : 1;
     this.tapAt = now;
     const s = this.session.state;
     if (this.taps < SECRET.compassTaps || this.playing || !this.session.controls(actor(s)) || !secretActions(s).some((a) => a.t === 'compass')) return;
     this.taps = 0;
-    this.hud.float(x, y, '🍀', 'info');
     this.session.submit({ t: 'compass' });
   }
 

@@ -8,7 +8,7 @@ import { KEY_NAME } from '../data/names';
 import {
   buildCost, hasMonopoly, landCost, passCount, sellGain, swapTargets, takeoverCost, teleportReady, tierOdds, tierRow, tollOf,
 } from '../engine/calc';
-import { actor, diceCount, legalActions, pending, picksAny } from '../engine/engine';
+import { actor, diceCount, legalActions, pending, manyChoices } from '../engine/engine';
 import { fold } from '../engine/hooks';
 import type { Action, AugWhy, GameState, Throw } from '../engine/types';
 import type { Seat } from '../net/session';
@@ -356,7 +356,7 @@ export class Prompt {
   private augments(ids: readonly (keyof typeof AUG_BY_ID)[], redraw: boolean, title: string, seat: number, why: AugWhy): void {
     const s = this.s;
     const p = s.players[seat];
-    const row = picksAny(s, seat, why) ? this.augPicker(ids) : h('div', { class: 'augcards', 'data-n': ids.length }, ids.map((id, i) => {
+    const row = manyChoices(s, seat, why) ? this.augPicker(ids) : h('div', { class: 'augcards', 'data-n': ids.length }, ids.map((id, i) => {
       const d = AUG_BY_ID[id];
       return h('button', { type: 'button', class: `augcard t${d.tier}${d.text.length > 70 ? ' long' : ''}`, style: `--i:${i}`, onclick: () => this.act({ t: 'aug', i }) },
         h('span', { class: 'inner' },
@@ -369,7 +369,7 @@ export class Prompt {
     }, 'ghost peek');
     this.overlay.replaceChildren(h('div', { class: 'augmodal' },
       h('header', {}, seatMark(seat), h('div', {}, h('h2', {}, title), h('p', {}, `${this.name(seat)} · 하나를 고른다 (${p.augs.length}/${BAL.maxAugs})`))),
-      why === 'copy' || picksAny(s, seat, why) ? null : h('p', { class: 'odds' }, h('span', {}, '한 장마다'), oddsText(tierOdds(tierRow(p))).map((v, t) => h('em', { class: `t${t}` }, `${TIER_NAMES[t]} ${v}`))),
+      why === 'copy' || manyChoices(s, seat, why) ? null : h('p', { class: 'odds' }, h('span', {}, '한 장마다'), oddsText(tierOdds(tierRow(p))).map((v, t) => h('em', { class: `t${t}` }, `${TIER_NAMES[t]} ${v}`))),
       row,
       p.augs.length ? h('details', { class: 'mine' }, h('summary', {}, `가진 증강 ${p.augs.length}개`), h('ul', { class: 'auglist' }, p.augs.map((a) => augRow(s, seat, a)))) : null,
       h('footer', {}, redraw ? btn('다시 뽑기 (게임당 1번)', () => this.act({ t: 'augReroll' }), 'ghost') : null,
@@ -377,20 +377,12 @@ export class Prompt {
     this.overlay.hidden = false;
     sound.play('card');
   }
-  /** 숨은 행동을 한 다음: 등급별 목록에서 하나를 직접 고른다 */
+  /** 후보가 많을 때: 카드 대신 목록에서 고른다 */
   private augPicker(ids: readonly AugId[]): HTMLElement {
-    const list = h('div', { class: 'auglistpick' });
-    const tiers = [2, 1, 0].filter((t) => ids.some((id) => AUG_BY_ID[id].tier === t));
-    const tabs = tiers.map((t) => btn(TIER_NAMES[t], () => show(t), 'small'));
-    const show = (tier: number): void => {
-      tabs.forEach((b, k) => b.setAttribute('aria-pressed', String(tiers[k] === tier)));
-      list.scrollTop = 0;
-      list.replaceChildren(...ids.flatMap((id, i) => {
-        const d = AUG_BY_ID[id];
-        return d.tier === tier ? [h('button', { type: 'button', class: `augpick t${tier}`, onclick: () => this.act({ t: 'aug', i }) }, h('b', {}, d.name), h('span', {}, d.text))] : [];
-      }));
-    };
-    show(tiers[0]);
-    return h('div', { class: 'augpicker' }, h('div', { class: 'seg' }, tabs), list);
+    return h('div', { class: 'auglistpick' }, ids.map((id, i) => {
+      const d = AUG_BY_ID[id];
+      return h('button', { type: 'button', class: `augpick t${d.tier}`, onclick: () => this.act({ t: 'aug', i }) },
+        h('span', { class: 'aug' + ` t${d.tier}` }, h('em', {}, TIER_NAMES[d.tier]), h('b', {}, d.name)), h('span', {}, d.text));
+    }));
   }
 }

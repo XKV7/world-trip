@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { AUG_BY_ID } from '../src/data/augments';
-import { AUG, BAL } from '../src/data/balance';
+import { AUG, BAL, SECRET } from '../src/data/balance';
 import { FUND, JAIL, REGION_TILES, SIZE, SPACE } from '../src/data/board';
 import { DISRUPT_IDS } from '../src/data/disrupts';
 import { KEYS } from '../src/data/keys';
@@ -644,19 +644,28 @@ describe('숨은 행동', () => {
     }
     expect(plain).toBeLessThan(200);
   });
-  it('7초 누르면 다음 증강을 전설 말고 모두 중에서 고른다. 내 것과 상대 것은 없다', () => {
-    const s = mk(2); aug(s, 0, 'even'); aug(s, 1, 'charter');
+  it('7초 누르면 다음 증강 후보가 늘고 전설이 한 장마다 1%로 나온다', () => {
+    let legends = 0;
+    const N = 3000;
+    for (let seed = 1; seed <= N; seed++) {
+      const s = mk(2); aug(s, 1, 'charter');
+      s.rng = seed;
+      s.players[0].hold = 1;
+      const c = next(s);
+      const t = pending(c)!;
+      if (t.k !== 'askAug') throw new Error();
+      expect(new Set(t.choices).size).toBe(SECRET.holdChoices);
+      expect(t.choices).not.toContain('charter');
+      legends += tiers(c).filter((x) => x === 3).length;
+    }
+    expect(legends / (N * SECRET.holdChoices)).toBeGreaterThan(0.007);
+    expect(legends / (N * SECRET.holdChoices)).toBeLessThan(0.013);
+  });
+  it('둘 다 했으면 후보 늘리기를 먼저 쓰고 나침반은 그다음 증강에 쓴다', () => {
+    const s = mk(2);
     s.players[0].hold = s.players[0].compass = 1;
-    const c = next(s);
-    const t = pending(c)!;
-    if (t.k !== 'askAug') throw new Error();
-    expect(t.choices).toHaveLength(Object.values(AUG_BY_ID).filter((a) => a.tier < 3).length - 2);
-    expect(t.choices).not.toContain('even');
-    expect(t.choices).not.toContain('charter');
-    expect(legalActions(c).some((a) => a.t === 'augReroll')).toBe(false);
-    const g = play(c).do({ t: 'aug', i: t.choices.indexOf('teleport') });
-    expect(g.p[0].augs).toEqual(['even', 'teleport']);
-    expect([g.p[0].hold, g.p[0].compass]).toEqual([2, 1]); // 나침반은 그다음 증강에
+    const g = play(next(s)).do({ t: 'aug', i: 8 });
+    expect([g.p[0].hold, g.p[0].compass]).toEqual([2, 1]);
     expect(tiers(next(g.s))).toHaveLength(BAL.augChoices);
   });
   it('내 차례에 한 번씩만 되고, 증강을 받으면 끝난다. 받지 않으면 남는다', () => {

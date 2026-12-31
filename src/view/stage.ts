@@ -28,8 +28,8 @@ export class Stage {
   quality: Quality;
   /** 칸이나 말을 눌렀을 때 */
   onPick: (p: { tile: number; seat: number }) => void = () => {};
-  /** 지도에 그려진 나침반을 눌렀을 때. 화면 자리 */
-  onCompass: (x: number, y: number) => void = () => {};
+  /** 지도에 그려진 나침반을 눌렀을 때 */
+  onCompass: () => void = () => {};
   onFrame: (dt: number) => void = () => {};
   fps = 60;
   private vertex: THREE.Material;
@@ -306,6 +306,6 @@ export class Stage {
     this.onPick({ tile, seat });
     if (tile >= 0 || seat >= 0) return;
     const c = this.compass();
-    if (c && Math.hypot(x - r.left - c.x, y - r.top - c.y) <= c.r) this.onCompass(c.x, c.y);
+    if (c && Math.hypot(x - r.left - c.x, y - r.top - c.y) <= c.r) this.onCompass();
   }
 }

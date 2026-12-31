@@ -45,7 +45,7 @@ export interface Player {
   swap: boolean;
   /** 증강 다시 뽑기를 썼다 (한 게임에 한 번) */
   redrawn: boolean;
-  /** 숨은 행동: 0 아직, 1 다음에 받는 증강을 기다림, 2 씀. compass 후보에 프리즘 이상 한 장, hold 목록에서 직접 고르기 */
+  /** 숨은 행동: 0 아직, 1 다음에 받는 증강을 기다림, 2 씀. compass 후보에 프리즘 이상 한 장, hold 후보 수 늘리기 */
   compass: number;
   hold: number;
   /** 기사회생을 기다리는 마지막 라운드 (0이면 아님)와 그동안 상대가 내 땅을 밟은 횟수 */

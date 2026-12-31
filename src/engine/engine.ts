@@ -3,7 +3,7 @@
  * step()이 true를 돌려주면 사람의 선택을 기다린다는 뜻이고, 그때의 선택지는 legalActions()가 준다.
  */
 import { AUGS_BY_TIER, type AugId } from '../data/augments';
-import { AUG, BAL, type ModeId } from '../data/balance';
+import { AUG, BAL, SECRET, type ModeId } from '../data/balance';
 import { BOARD, CITIES, CORNERS, FUND, JAIL, REGIONS, REGION_TILES, SIZE, TRANSPORTS } from '../data/board';
 import { DISRUPT_IDS, DISRUPTS, NEWS, NEWS_IDS, type DisruptId } from '../data/disrupts';
 import { KEY_BY_ID, KEYS } from '../data/keys';
@@ -85,8 +85,8 @@ export function applyFast(s: GameState, action: Action): void {
   act({ s, ev: null }, action);
 }
 
-/** 이번 증강을 목록에서 직접 고르는가 */
-export const picksAny = (s: GameState, seat: number, why: AugWhy): boolean => s.players[seat].hold === 1 && why !== 'copy';
+/** 이번 증강 후보가 늘어나는가 */
+export const manyChoices = (s: GameState, seat: number, why: AugWhy): boolean => s.players[seat].hold === 1 && why !== 'copy';
 
 /** 숨은 행동. AI와 선택 창이 모르게 legalActions에는 넣지 않는다 */
 export function secretActions(s: GameState): Action[] {
@@ -122,7 +122,7 @@ export function legalActions(s: GameState): Action[] {
       return [0, -1, 1].filter((d) => t.dice.reduce((a, b) => a + b, 0) + d >= 1).map((d) => ({ t: 'nudge', d }));
     case 'askAug': {
       const r: Action[] = t.choices.map((_, i) => ({ t: 'aug', i }));
-      if (!t.rerolled && !s.players[t.seat].redrawn && !picksAny(s, t.seat, t.why)) r.push({ t: 'augReroll' });
+      if (!t.rerolled && !s.players[t.seat].redrawn) r.push({ t: 'augReroll' });
       if (t.why !== 'copy') r.push({ t: 'pass' });
       return r;
     }
@@ -427,16 +427,15 @@ const othersAugs = (s: GameState, seat: number): AugId[] => s.players.flatMap((q
 function rollChoices(s: GameState, seat: number, why: AugWhy, not: readonly AugId[]): AugId[] {
   const p = s.players[seat];
   const row = tierRow(p);
-  const n = why === 'pass' ? fold(p, 'passChoices', BAL.augChoices, null) : BAL.augChoices;
+  const many = manyChoices(s, seat, why);
+  const n = many ? SECRET.holdChoices : why === 'pass' ? fold(p, 'passChoices', BAL.augChoices, null) : BAL.augChoices;
   const vip = flag(p, 'vip');
   const gone = new Set<AugId>([...p.augs, ...p.banned, ...othersAugs(s, seat), ...not]);
   const out: AugId[] = [];
   const open = (t: number): AugId[] => AUGS_BY_TIER[t].filter((a) =>
     !(why === 'setup' && NOT_AT_START.has(a)) && !gone.has(a) && !out.includes(a));
-  // 숨은 행동: 전설만 빼고 모두 늘어놓는다
-  if (picksAny(s, seat, why)) return [...open(2), ...open(1), ...open(0)];
   for (let i = 0; i < n; i++) {
-    if (int(s, BAL.legendOdds) === 0) {
+    if (int(s, many ? SECRET.holdLegend : BAL.legendOdds) === 0) {
       const pool = open(3);
       if (pool.length) { out.push(pick(s, pool)); continue; }
     }

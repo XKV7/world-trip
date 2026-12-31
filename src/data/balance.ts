@@ -78,6 +78,9 @@ export const SECRET = {
   /** 굴리기 버튼을 누르고 있는 시간(ms) */
   holdMin: 6600,
   holdMax: 7600,
+  /** 버튼을 그만큼 누른 다음 증강: 후보 장수와, 한 장이 전설일 확률 = 1 / holdLegend */
+  holdChoices: 9,
+  holdLegend: 100,
 } as const;
 
 /** 증강 효과 숫자 */

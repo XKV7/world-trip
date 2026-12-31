@@ -70,18 +70,17 @@ const silver = def([
   ['hotelier', '호텔 체인', `출발을 지날 때 내 호텔과 랜드마크마다 ${AUG.hotelCash}만을 받는다.`],
   ['cottage', '민박 사업', `출발을 지날 때 내 별장마다 ${AUG.cottageCash}만을 받는다.`],
   ['rescue', '구조대', `상대가 무인도에 갇힐 때마다 은행에서 ${AUG.rescueCash}만을 받는다.`],
-  ['broker', '부동산 중개', `상대가 빈 땅을 살 때마다 은행에서 ${AUG.brokerCash}만을 받는다.`],
   ['association', '건설 협회', `상대가 돈을 내고 건물을 지을 때마다 은행에서 ${AUG.assocCash}만을 받는다.`],
-  ['towersale', '빌딩 특가', `빌딩을 올리는 비용 ${pct(1 - AUG.towerOff)} 할인.`],
-  ['hotelsale', '호텔 특가', `호텔을 올리는 비용 ${pct(1 - AUG.hotelOff)} 할인.`],
   ['estate', '고급 분양', `땅값 ${AUG.estateMin}만 이상인 땅을 ${pct(1 - AUG.estateOff)} 싸게 산다.`],
+  ['oldtown', '구시가지 보존', `내 별장과 빌딩의 통행료 +${pct(AUG.oldtownMult - 1)}.`],
+  ['megacity', '메가시티', `독점한 지역의 통행료가 ${AUG.megaMult}배 더 오른다.`],
+  ['district', '지역 상권', `한 지역에 정확히 2도시면 그 지역 통행료 +${pct(AUG.districtMult - 1)}.`],
 ], 0);
 
 const gold = def([
   ['autobuild', '자동 증축', '출발을 지날 때마다 내 도시 하나가 한 단계 자란다.'],
   ['investor', '투자의 귀재', `출발을 지날 때 현금의 ${pct(AUG.interest)}를 이자로 받는다. (최대 ${AUG.interestMax}만)`],
   ['hunter', '더블 헌터', `같은 눈이 2개 이상 나오면 ${AUG.doubleHunter}만.`],
-  ['district', '지역 상권', `한 지역에 정확히 2도시면 그 지역 통행료 +${pct(AUG.districtMult - 1)}.`],
   ['revenge', '앙갚음', `방해를 당하면 ${AUG.revengeCash}만과 방해 카드 1장을 받는다.`],
   ['swap', '맞교환', '한 번, 내 도시 하나를 상대의 빌딩 이하 도시와 건물째 맞바꾼다.'],
   ['materials', '건축 자재 할인', `건설비 ${pct(1 - AUG.buildOff)} 할인.`],
@@ -90,7 +89,6 @@ const gold = def([
   ['fortress', '철옹성', `상대가 내 도시를 인수하려면 비용을 ${AUG.fortressMult}배로 내야 한다.`],
   ['revive', '두 번째 인생', `파산을 한 번 막고 ${AUG.revive}만으로 다시 시작한다.`],
   ['worldbank', '세계 은행', `출발을 지날 때 총자산의 ${pct(AUG.bankRate)}를 받는다. (최대 ${AUG.bankMax}만)`],
-  ['megacity', '메가시티', `독점한 지역의 통행료가 ${AUG.megaMult}배 더 오른다.`],
   ['alley', '골목상권', `땅값 ${AUG.alleyMax}만 이하인 내 도시 통행료 ${AUG.alleyMult}배.`],
   ['doublecheck', '두 번 확인', `열쇠 카드를 ${AUG.doubleKeys}장 뽑아 1장을 고른다.`],
   ['stampfan', '도장 수집가', `여권 도장으로 받는 돈이 ${AUG.stampMult}배.`],
@@ -106,10 +104,12 @@ const gold = def([
   ['courier', '비밀 배송', '출발을 지날 때마다 방해 카드 1장을 받는다.'],
   ['tip', '팁 문화', `통행료를 받을 때마다 은행이 ${pct(AUG.tipRate)}를 얹어 준다.`],
   ['nonstop', '논스톱 비행', '출발을 지날 때마다 한 턴 더.'],
-  ['oldtown', '구시가지 보존', `내 별장과 빌딩의 통행료 +${pct(AUG.oldtownMult - 1)}.`],
   ['overtake', '추월 차선', `걸어서 상대의 말을 지나칠 때마다 은행에서 ${AUG.overtakeCash}만을 받는다.`],
   ['pension', '국민 연금', `라운드가 시작할 때마다 라운드 수의 ${AUG.pensionDiv}분의 1만큼 받는다. (40라운드면 ${40 / AUG.pensionDiv}만)`],
   ['flyer', '상용 고객', `출발을 ${AUG.flyerLaps}번 지날 때마다 통행료 면제권 1장을 받는다.`],
+  ['towersale', '빌딩 특가', `빌딩을 올리는 비용 ${pct(1 - AUG.towerOff)} 할인.`],
+  ['broker', '부동산 중개', `상대가 빈 땅을 살 때마다 은행에서 ${AUG.brokerCash}만을 받는다.`],
+  ['hotelsale', '호텔 특가', `호텔을 올리는 비용 ${pct(1 - AUG.hotelOff)} 할인.`],
 ], 1);
 
 const prism = def([

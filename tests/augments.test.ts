@@ -952,7 +952,7 @@ describe('출발, 주사위, 통행료에 얹히는 12종', () => {
   });
 });
 
-describe('비율을 1:2:4로 맞춘 실버 16종', () => {
+describe('비율을 1:2:4로 맞춘 16종', () => {
   /** 0번이 증강을 갖고 1번이 움직인다 */
   const watchOther = (id: AugId): GameState => { const s = withAug(id, 3); s.cur = 1; return s; };
   it('oddluck', () => {

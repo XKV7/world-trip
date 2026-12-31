@@ -628,7 +628,8 @@ function step(c: Ctx, t: Task): boolean {
         goBroke(c, t.seat, t.to);
         return false;
       }
-      if (t.seat === s.cur) return true;
+      // 남의 차례에는 싼 것부터 저절로 판다. 기사회생이 있으면 팔지 않고 파산할지 고르게 한다
+      if (t.seat === s.cur || flag(q, 'phoenix')) return true;
       sellStep(c, t.seat, cheapest(s, t.seat));
       return false;
     }
@@ -852,7 +853,8 @@ function doMove(c: Ctx, steps: number, mode: MoveMode): void {
     const to = (from + steps) % SIZE;
     p.pos = to;
     emit(c, { e: 'move', seat, from, path: [to], mode });
-    if (from + steps >= SIZE) passStart(c, to === 0);
+    // 날아서 내린 것은 정확히 도착한 것으로 치지 않는다 (정시 도착)
+    if (from + steps >= SIZE) passStart(c, false);
     return;
   }
   const dir = mode === 'back' ? -1 : 1;
@@ -1191,7 +1193,7 @@ function act(c: Ctx, a: Action): void {
       break;
     }
     case 'toll': payToll(c, t as T<'askToll'>, a.how); break;
-    case 'sell': sellStep(c, s.cur, a.tile); break;
+    case 'sell': sellStep(c, (t as T<'debt'>).seat, a.tile); break;
     case 'fall': {
       const d = t as T<'debt'>;
       s.stack.pop();

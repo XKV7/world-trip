@@ -96,7 +96,7 @@ export class Prompt {
         ]);
         return;
       }
-      case 'debt': this.debt(t.amount); return;
+      case 'debt': this.debt(t.amount, seat); return;
       case 'askTakeover': {
         const cost = takeoverCost(s, seat, t.tile);
         const o = s.owner[t.tile];
@@ -333,9 +333,9 @@ export class Prompt {
   }
 
   // ───────────── 매각 ─────────────
-  private debt(amount: number): void {
+  private debt(amount: number, seat: number): void {
     const s = this.s;
-    const p = s.players[s.cur];
+    const p = s.players[seat];
     const all = legalActions(s);
     const rows = all.flatMap((a) => (a.t === 'sell' ? [a.tile] : []));
     const fall = all.some((a) => a.t === 'fall');

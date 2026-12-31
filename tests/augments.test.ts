@@ -102,6 +102,11 @@ describe('증강 실버', () => {
   it('punctual', () => {
     expect(play(withAug('punctual')).land(0).got('salary')).toBe(BAL.salary * AUG.exactMult);
     expect(play(withAug('punctual')).land(1).got('salary')).toBe(BAL.salary);
+    // 날아서 내리면 3배가 아니다
+    const s = withAug('punctual');
+    aug(s, 0, 'teleport');
+    s.players[0].pos = 50;
+    expect(play(s).do({ t: 'teleport', tile: 0 }).got('salary')).toBe(BAL.salary);
   });
   it('alley', () => {
     const s = withAug('alley');
@@ -485,6 +490,23 @@ describe('증강 전설', () => {
     expect([g.p[1].cash, g.s.lvl[T('도쿄')], g.s.cur]).toEqual([1100, 3, 1]);
     s.players[0].augs = [];
     expect(play(s).land(T('서울')).legal().some((a) => a.t === 'fall')).toBe(false);
+  });
+  vit('남의 차례에 낼 돈이 모자랄 때도 팔지 않고 파산할 수 있다', () => {
+    for (const has of [true, false]) {
+      const s = mk(2, 1000);
+      if (has) aug(s, 0, 'phoenix');
+      s.players[0].cash = 1;
+      s.cur = 1;
+      own(s, 0, '파리', 3);
+      s.stack = [{ k: 'endTurn' }, { k: 'askTurn' }];
+      const g = play(s).key('birthday');
+      if (!has) { expect(g.s.lvl[T('파리')]).toBe(2); continue; }
+      expect([g.k, g.s.lvl[T('파리')]]).toEqual(['debt', 3]);
+      const sold = play(clone(g.s)).do({ t: 'sell', tile: T('파리') });
+      expect([sold.s.lvl[T('파리')], sold.p[0].alive]).toEqual([2, true]);
+      g.do({ t: 'fall' });
+      expect([g.p[0].alive, g.s.owner[T('파리')], g.s.lvl[T('파리')]]).toEqual([false, 0, 3]);
+    }
   });
   vit('땅이 하나도 없으면 기사회생을 기다리지 않는다', () => {
     const s = withAug('phoenix');

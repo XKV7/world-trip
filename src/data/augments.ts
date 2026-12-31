@@ -93,7 +93,7 @@ const gold = def([
   ['doublecheck', '두 번 확인', `열쇠 카드를 ${AUG.doubleKeys}장 뽑아 1장을 고른다.`],
   ['stampfan', '도장 수집가', `여권 도장으로 받는 돈이 ${AUG.stampMult}배.`],
   ['ribbon', '개업 잔치', `호텔 개장 축하금이 ${AUG.openMult}배.`],
-  ['punctual', '정시 도착', `출발 칸에 정확히 도착하면 월급 ${AUG.exactMult}배.`],
+  ['punctual', '정시 도착', `걸어서 출발 칸에 정확히 도착하면 월급 ${AUG.exactMult}배. (날아서 도착하면 제외)`],
   ['freepass', '프리패스', `통행료 면제권 ${AUG.freePasses}장을 받는다.`],
   ['insurance', '여행자 보험', `낸 통행료의 ${pct(AUG.insurance)}를 은행이 돌려준다.`],
   ['agency', '여행사', `출발을 지날 때 내 도시가 있는 지역마다 ${AUG.agencyCash}만을 받는다.`],

@@ -559,13 +559,31 @@ describe('증강 다시 뽑기', () => {
   });
 });
 
+describe('증강 받지 않기', () => {
+  it('받지 않고 넘어갈 수 있고, 복제할 증강을 고를 때는 없다', () => {
+    const ask = (why: 'setup' | 'pass' | 'lab' | 'copy'): ReturnType<typeof play> => {
+      const s = mk(2);
+      s.stack = [{ k: 'endTurn' }, { k: 'askAug', seat: 0, why, choices: ['even'], rerolled: false }];
+      return play(s);
+    };
+    for (const why of ['setup', 'pass', 'lab'] as const) {
+      const cash = ask(why).p[0].cash;
+      const g = ask(why).do({ t: 'pass' });
+      expect(g.p[0].augs).toEqual([]);
+      expect(g.p[0].cash).toBe(cash);
+      expect(pending(g.s)?.k).not.toBe('askAug');
+    }
+    expect(ask('copy').legal().some((a) => a.t === 'pass')).toBe(false);
+  });
+});
+
 describe('증강 등급 확률', () => {
   it('표시하는 확률은 합이 100이고 실제로 나오는 비율과 같다', () => {
     const s = mk();
-    for (const [laps, why, vip] of [[0, 'setup', false], [1, 'pass', false], [2, 'lab', false], [9, 'pass', false], [9, 'lab', true]] as const) {
+    for (const [laps, why, vip] of [[0, 'setup', false], [1, 'pass', false], [9, 'pass', false], [9, 'lab', true]] as const) {
       const p = s.players[0];
       p.laps = laps; p.augs = vip ? ['vip'] : [];
-      const odds = tierOdds(tierRow(p, why));
+      const odds = tierOdds(tierRow(p));
       expect(odds.reduce((a, b) => a + b, 0)).toBeCloseTo(100);
       const got = [0, 0, 0, 0];
       for (let i = 0; i < 1500; i++) {

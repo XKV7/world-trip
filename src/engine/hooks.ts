@@ -280,8 +280,8 @@ export const cardsOnPass = (p: Player): number => (p.augs.includes('courier') ? 
 export const passesOnGain = (id: AugId): number => (id === 'freepass' ? AUG.freePasses : 0);
 export const passesOnLap = (p: Player): number => (p.augs.includes('flyer') && p.laps % AUG.flyerLaps === 0 ? 1 : 0);
 
-/** 시작 때는 아무도 땅이 없어 쓸 수 없는 증강 */
-export const NOT_AT_START: ReadonlySet<AugId> = new Set<AugId>(['swap']);
+/** 시작 때는 상대에게 땅도 증강도 없어 쓸 수 없는 증강 */
+export const NOT_AT_START: ReadonlySet<AugId> = new Set<AugId>(['copycat', 'swap']);
 
 /** 도시를 가진 지역 수 */
 export function regionsHeld(s: GameState, seat: number): number {

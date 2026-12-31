@@ -174,7 +174,7 @@ export interface GameState {
 export type NoticeCode =
   | 'noCash' | 'maxed' | 'noTakeover' | 'noCityToSell' | 'noCity' | 'noBuilding' | 'fundEmpty'
   | 'taxFree' | 'noCash0' | 'newsNoTarget' | 'autobuildNone' | 'coWait' | 'mineImmune' | 'barricadeImmune'
-  | 'transit' | 'capital' | 'capWait' | 'swapWait' | 'copyNone' | 'lostExtra' | 'transportNoTakeover' | 'takeoverCash';
+  | 'transit' | 'capital' | 'capWait' | 'swapWait' | 'copyNone' | 'lostExtra' | 'transportNoTakeover' | 'takeoverCash' | 'augPass';
 
 type EvBody =
   | { e: 'start' }

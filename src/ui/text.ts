@@ -50,6 +50,7 @@ export const NOTICE: Readonly<Record<NoticeCode, string>> = {
   taxFree: '절세의 신 덕분에 내지 않는다',
   noCash0: '현금이 없어 낼 세금도 없다',
   newsNoTarget: '무너질 건물이 없다',
+  augPass: '증강을 받지 않았다',
   autobuildNone: '자동 증축할 도시가 없다',
   coWait: '고를 상대 도시가 아직 없다. 생기면 고른다',
   mineImmune: '방탄 여권으로 지뢰를 지나친다',

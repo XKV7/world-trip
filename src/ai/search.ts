@@ -42,7 +42,9 @@ function deal(base: GameState, me: number, seed: number): GameState {
 /** 살펴볼 후보. 보통 AI의 선택을 맨 앞에 두고, 칸 고르기처럼 많은 것은 유망한 것만 남긴다. */
 function candidates(s: GameState, rnd: Rand): Action[] {
   const first = decide(s, rnd);
-  const rest = legalActions(s).filter((a) => !sameAction(a, first));
+  const top = pending(s)!;
+  // 증강을 받지 않는 것은 사람만 고른다
+  const rest = legalActions(s).filter((a) => !sameAction(a, first) && !(top.k === 'askAug' && a.t === 'pass'));
   const tiles: { a: Action; v: number }[] = [];
   const out: Action[] = [first];
   const cards = new Map<string, Action[]>();
@@ -51,7 +53,6 @@ function candidates(s: GameState, rnd: Rand): Action[] {
     else if (a.t === 'card') cards.set(a.card, [...(cards.get(a.card) ?? []), a]);
     else if (a.t !== 'augReroll' && a.t !== 'swap') out.push(a);
   }
-  const top = pending(s)!;
   if (top.k === 'askSwap') out.push(...bestSwaps(s, top.seat, 6).filter((a) => !sameAction(a, first)));
   tiles.sort((x, y) => y.v - x.v);
   out.push(...tiles.slice(0, 5).map((x) => x.a));

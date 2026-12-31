@@ -505,19 +505,18 @@ vit('전설은 후보 한 장마다 0.1%로 나온다', () => {
   expect(n / all).toBeLessThan(0.0013);
 });
 
-vit('시작 증강 등급은 프리즘이 없고 다시 뽑기는 한 번', () => {
-  let gold = 0;
-  let all = 0;
+vit('시작 증강도 4:2:1로 나오고, 복제는 없고, 다시 뽑기는 한 번', () => {
+  const n = [0, 0, 0, 0];
   for (let i = 0; i < 400; i++) {
     const g = play(newGame({ players: 2, mode: 'r30', seed: i }));
     const c = (g.s.stack.at(-1) as Extract<Task, { k: 'askAug' }>).choices;
     expect(new Set(c).size).toBe(3);
-    for (const a of c) { all++; gold += AUG_BY_ID[a].tier; expect(AUG_BY_ID[a].tier).not.toBe(2); }
+    for (const a of c) n[AUG_BY_ID[a].tier]++;
+    expect(c).not.toContain('copycat');
     g.do({ t: 'augReroll' });
     expect(g.legal().some((a) => a.t === 'augReroll')).toBe(false);
   }
-  expect(gold / all).toBeGreaterThan(0.25);
-  expect(gold / all).toBeLessThan(0.35);
+  BAL.tiers.forEach((v, t) => expect(Math.abs((100 * n[t]) / 1200 - v)).toBeLessThan(4));
 });
 
 describe('증강 추가분', () => {
@@ -862,7 +861,7 @@ describe('같은 증강은 한 사람만', () => {
       for (const a of (play(s).do({ t: 'augReroll' }).s.stack.at(-1) as Extract<Task, { k: 'askAug' }>).choices) n[AUG_BY_ID[a].tier]++;
     }
     expect(n[2]).toBe(0);
-    expect(n[0] / 1200).toBeCloseTo(BAL.tiers[3][0] / 100, 1); // 실버 몫은 늘지 않는다
+    expect(n[0] / 1200).toBeCloseTo(BAL.tiers[0] / 100, 1); // 실버 몫은 늘지 않는다
   });
   vit('파산한 사람의 증강은 다시 나올 수 있다', () => {
     const s = mk(3);

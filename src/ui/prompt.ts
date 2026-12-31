@@ -368,10 +368,11 @@ export class Prompt {
     }, 'ghost peek');
     this.overlay.replaceChildren(h('div', { class: 'augmodal' },
       h('header', {}, seatMark(seat), h('div', {}, h('h2', {}, title), h('p', {}, `${this.name(seat)} · 하나를 고른다 (${p.augs.length}/${BAL.maxAugs})`))),
-      why === 'copy' ? null : h('p', { class: 'odds' }, h('span', {}, '한 장마다'), oddsText(tierOdds(tierRow(p, why))).map((v, t) => h('em', { class: `t${t}` }, `${TIER_NAMES[t]} ${why === 'setup' && v === '0%' ? '1바퀴부터' : v}`))),
+      why === 'copy' ? null : h('p', { class: 'odds' }, h('span', {}, '한 장마다'), oddsText(tierOdds(tierRow(p))).map((v, t) => h('em', { class: `t${t}` }, `${TIER_NAMES[t]} ${v}`))),
       row,
       p.augs.length ? h('details', { class: 'mine' }, h('summary', {}, `가진 증강 ${p.augs.length}개`), h('ul', { class: 'auglist' }, p.augs.map((a) => augRow(s, seat, a)))) : null,
-      h('footer', {}, redraw ? btn('다시 뽑기 (게임당 한 번)', () => this.act({ t: 'augReroll' }), 'ghost') : null, peek)));
+      h('footer', {}, redraw ? btn('다시 뽑기 (게임당 한 번)', () => this.act({ t: 'augReroll' }), 'ghost') : null,
+        legalActions(s).some((a) => a.t === 'pass') ? btn('받지 않기', () => this.act({ t: 'pass' }), 'ghost') : null, peek)));
     this.overlay.hidden = false;
     sound.play('card');
   }

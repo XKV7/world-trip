@@ -110,6 +110,7 @@ export function legalActions(s: GameState): Action[] {
     case 'askAug': {
       const r: Action[] = t.choices.map((_, i) => ({ t: 'aug', i }));
       if (!t.rerolled && !s.players[t.seat].redrawn) r.push({ t: 'augReroll' });
+      if (t.why !== 'copy') r.push({ t: 'pass' });
       return r;
     }
     case 'askBuy': {
@@ -412,7 +413,7 @@ const othersAugs = (s: GameState, seat: number): AugId[] => s.players.flatMap((q
 /** 후보에는 내가 가졌거나 써 버린 것, 상대가 가진 것이 나오지 않는다. 상대 것은 복제로만 얻는다 */
 function rollChoices(s: GameState, seat: number, why: AugWhy, not: readonly AugId[]): AugId[] {
   const p = s.players[seat];
-  const row = tierRow(p, why);
+  const row = tierRow(p);
   const n = why === 'pass' ? fold(p, 'passChoices', BAL.augChoices, null) : BAL.augChoices;
   const vip = flag(p, 'vip');
   const gone = new Set<AugId>([...p.augs, ...p.banned, ...othersAugs(s, seat), ...not]);
@@ -1163,6 +1164,7 @@ function act(c: Ctx, a: Action): void {
     }
     case 'pass':
       if (t.k === 'askSwap') s.players[t.seat].swap = false;
+      if (t.k === 'askAug') notice(c, t.seat, 'augPass');
       s.stack.pop();
       break;
     case 'buy': {

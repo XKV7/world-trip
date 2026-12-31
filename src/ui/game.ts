@@ -1,6 +1,7 @@
 /** 게임 화면. 세션에서 온 단계를 차례로 재생하고, 끝나면 선택 창이나 AI로 넘긴다. */
 import { askAi } from '../ai/brain';
-import { actor } from '../engine/engine';
+import { SECRET } from '../data/balance';
+import { actor, secretActions } from '../engine/engine';
 import type { GameState } from '../engine/types';
 import type { Session, Step } from '../net/session';
 import { PLACES, TILE_TOP } from '../view/layout';
@@ -59,6 +60,7 @@ export class GameScreen {
       this.select(tile);
       this.hud.tileSheet(this.shown, tile, () => this.select(-1));
     };
+    stage.onCompass = (x, y) => this.tapCompass(x, y);
     stage.onFrame = () => this.drawLabels();
     this.controls();
     this.begin();
@@ -155,6 +157,20 @@ export class GameScreen {
   };
 
   private dockWatch = new ResizeObserver(() => { if (!this.dead) this.layout(); });
+
+  /** 숨은 행동. 내 차례에만 되고, 한 사람 화면에만 작은 표시가 뜬다 */
+  private taps = 0;
+  private tapAt = 0;
+  private tapCompass(x: number, y: number): void {
+    const now = performance.now();
+    this.taps = now - this.tapAt < SECRET.compassGap ? this.taps + 1 : 1;
+    this.tapAt = now;
+    const s = this.session.state;
+    if (this.taps < SECRET.compassTaps || this.playing || !this.session.controls(actor(s)) || !secretActions(s).some((a) => a.t === 'compass')) return;
+    this.taps = 0;
+    this.hud.float(x, y, '🍀', 'info');
+    this.session.submit({ t: 'compass' });
+  }
 
   private select(t: number): void { this.selected = t; this.stage.board.select(t); }
 
@@ -259,6 +275,7 @@ export class GameScreen {
     this.stage.tl.flush();
     this.stage.onFrame = () => {};
     this.stage.onPick = () => {};
+    this.stage.onCompass = () => {};
     this.prompt.clear();
     this.root.classList.remove('unlinked');
     this.session.leave();

@@ -5,7 +5,7 @@ import { FUND, JAIL, REGION_TILES, SIZE, SPACE } from '../src/data/board';
 import { DISRUPT_IDS } from '../src/data/disrupts';
 import { KEYS } from '../src/data/keys';
 import { assets, clone, down, inflation, isDark, maxLevel, rank, sellGain, stampCount, tierOdds, tierRow, tollOf, valueAt } from '../src/engine/calc';
-import { apply, legalActions, matchOf, newGame, pending } from '../src/engine/engine';
+import { apply, legalActions, matchOf, newGame, pending, secretActions } from '../src/engine/engine';
 import { round } from '../src/engine/hooks';
 import type { GameState } from '../src/engine/types';
 import { aug, mk, own, play, region, S1, S2, S3, T, tileOf } from './helpers';
@@ -618,6 +618,69 @@ describe('종료와 순위', () => {
     };
     expect(end(69).over).toBeNull();
     expect(end(70).over?.winners).toEqual([1]);
+  });
+});
+
+describe('숨은 행동', () => {
+  /** 0번 자리가 다음에 보는 증강 창 */
+  const next = (s: GameState, why: 'pass' | 'lab' = 'pass'): GameState => {
+    const c = clone(s);
+    c.stack = [{ k: 'endTurn' }, { k: 'askAug', seat: 0, why, choices: [], rerolled: false }, { k: 'askCap', seat: 0 }];
+    c.players[0].cap = -2;
+    own(c, 0, '서울');
+    return play(c).do({ t: 'cap', tile: T('서울') }).s;
+  };
+  const tiers = (s: GameState): number[] => { const t = pending(s)!; return t.k === 'askAug' ? t.choices.map((a) => AUG_BY_ID[a].tier) : []; };
+  it('나침반을 누르면 다음 증강 후보에 프리즘 이상이 꼭 있다', () => {
+    let plain = 0;
+    for (let seed = 1; seed <= 300; seed++) {
+      const s = mk(2);
+      s.rng = seed;
+      if (tiers(next(s)).some((t) => t >= 2)) plain++;
+      s.players[0].compass = 1;
+      const got = tiers(next(s));
+      expect(got).toHaveLength(BAL.augChoices);
+      expect(got.some((t) => t >= 2)).toBe(true);
+    }
+    expect(plain).toBeLessThan(200);
+  });
+  it('7초 누르면 다음 증강을 전설 말고 모두 중에서 고른다. 내 것과 상대 것은 없다', () => {
+    const s = mk(2); aug(s, 0, 'even'); aug(s, 1, 'charter');
+    s.players[0].hold = s.players[0].compass = 1;
+    const c = next(s);
+    const t = pending(c)!;
+    if (t.k !== 'askAug') throw new Error();
+    expect(t.choices).toHaveLength(Object.values(AUG_BY_ID).filter((a) => a.tier < 3).length - 2);
+    expect(t.choices).not.toContain('even');
+    expect(t.choices).not.toContain('charter');
+    expect(legalActions(c).some((a) => a.t === 'augReroll')).toBe(false);
+    const g = play(c).do({ t: 'aug', i: t.choices.indexOf('teleport') });
+    expect(g.p[0].augs).toEqual(['even', 'teleport']);
+    expect([g.p[0].hold, g.p[0].compass]).toEqual([2, 1]); // 나침반은 그다음 증강에
+    expect(tiers(next(g.s))).toHaveLength(BAL.augChoices);
+  });
+  it('내 차례에 한 번씩만 되고, 증강을 받으면 끝난다. 받지 않으면 남는다', () => {
+    const g = play(mk(2)).do({ t: 'compass' });
+    expect(g.ev).toHaveLength(0); // 다른 사람 화면에 보일 것이 없다
+    expect(g.k).toBe('askTurn');
+    expect(() => g.do({ t: 'compass' })).toThrow();
+    g.do({ t: 'roll', hold: true });
+    expect([g.p[0].compass, g.p[0].hold]).toEqual([1, 1]);
+    const s = clone(g.s);
+    s.stack = [{ k: 'endTurn' }, { k: 'askAug', seat: 0, why: 'lab', choices: ['even'], rerolled: false }];
+    const no = play(s).do({ t: 'pass' });
+    expect([no.p[0].compass, no.p[0].hold]).toEqual([1, 1]);
+    const yes = play(s).do({ t: 'aug', i: 0 });
+    expect([yes.p[0].compass, yes.p[0].hold]).toEqual([1, 2]);
+    yes.s.stack = [{ k: 'endTurn' }, { k: 'askTurn' }];
+    yes.s.cur = 0;
+    expect(secretActions(yes.s)).toEqual([]); // 기다리는 중이거나 이미 썼다
+  });
+  it('AI가 고르는 목록에는 없고, 주사위 눈에도 영향이 없다', () => {
+    const s = mk(2);
+    expect(legalActions(s).some((a) => a.t === 'compass' || (a.t === 'roll' && a.hold))).toBe(false);
+    const dice = (hold?: true): number[] => play(s).do(hold ? { t: 'roll', hold } : { t: 'roll' }).has('dice')[0].dice;
+    expect(dice(true)).toEqual(dice());
   });
 });
 

@@ -34,7 +34,7 @@ export function newGame(o: NewGame): GameState {
     players: Array.from({ length: n }, (): Player => ({
       cash: BAL.startCash[n], pos: 0, alive: true, laps: 0, jailed: false, jailTries: 0,
       space: false, seized: false, extra: false, augs: [], banned: [], cards: [], held: [], passes: 0,
-      teleportAt: 0, charterAt: 0, twiceAt: 0, proxyAt: 0, nudgeAt: 0, rerollAt: 0, fourthAt: 0, co: -1, cap: -1, stamps: 0, swap: false, redrawn: false, ghostUntil: 0, ghostHits: 0, out: 0,
+      teleportAt: 0, charterAt: 0, twiceAt: 0, proxyAt: 0, nudgeAt: 0, rerollAt: 0, fourthAt: 0, co: -1, cap: -1, stamps: 0, swap: false, redrawn: false, compass: 0, hold: 0, ghostUntil: 0, ghostHits: 0, out: 0,
     })),
     owner: new Array<number>(SIZE).fill(-1), lvl: new Array<number>(SIZE).fill(0), dark: {}, dev: {}, buzz: {},
     fund: 0, bank: 0, deck: KEYS.map((k) => k.id), used: [], festival: -1, strike: -1, snowRound: -1,
@@ -71,7 +71,7 @@ export const sameAction = (a: Action, b: Action): boolean => keyOf(a) === keyOf(
 
 /** 원본 상태는 건드리지 않는다. 허용되지 않은 행동이면 예외. */
 export function apply(state: GameState, action: Action): { state: GameState; events: Ev[] } {
-  if (!legalActions(state).some((a) => sameAction(a, action))) {
+  if (![...legalActions(state), ...secretActions(state)].some((a) => sameAction(a, action))) {
     throw new Error(`허용되지 않은 행동: ${JSON.stringify(action)}`);
   }
   const s = clone(state);
@@ -83,6 +83,19 @@ export function apply(state: GameState, action: Action): { state: GameState; eve
 /** AI 모의 실행용. 상태를 직접 바꾸고 이벤트와 검사를 생략한다. */
 export function applyFast(s: GameState, action: Action): void {
   act({ s, ev: null }, action);
+}
+
+/** 이번 증강을 목록에서 직접 고르는가 */
+export const picksAny = (s: GameState, seat: number, why: AugWhy): boolean => s.players[seat].hold === 1 && why !== 'copy';
+
+/** 숨은 행동. AI와 선택 창이 모르게 legalActions에는 넣지 않는다 */
+export function secretActions(s: GameState): Action[] {
+  if (pending(s)?.k !== 'askTurn') return [];
+  const p = s.players[s.cur];
+  const r: Action[] = [];
+  if (!p.compass) r.push({ t: 'compass' });
+  if (!p.hold) r.push({ t: 'roll', hold: true });
+  return r;
 }
 
 export function legalActions(s: GameState): Action[] {
@@ -109,7 +122,7 @@ export function legalActions(s: GameState): Action[] {
       return [0, -1, 1].filter((d) => t.dice.reduce((a, b) => a + b, 0) + d >= 1).map((d) => ({ t: 'nudge', d }));
     case 'askAug': {
       const r: Action[] = t.choices.map((_, i) => ({ t: 'aug', i }));
-      if (!t.rerolled && !s.players[t.seat].redrawn) r.push({ t: 'augReroll' });
+      if (!t.rerolled && !s.players[t.seat].redrawn && !picksAny(s, t.seat, t.why)) r.push({ t: 'augReroll' });
       if (t.why !== 'copy') r.push({ t: 'pass' });
       return r;
     }
@@ -420,6 +433,8 @@ function rollChoices(s: GameState, seat: number, why: AugWhy, not: readonly AugI
   const out: AugId[] = [];
   const open = (t: number): AugId[] => AUGS_BY_TIER[t].filter((a) =>
     !(why === 'setup' && NOT_AT_START.has(a)) && !gone.has(a) && !out.includes(a));
+  // 숨은 행동: 전설만 빼고 모두 늘어놓는다
+  if (picksAny(s, seat, why)) return [...open(2), ...open(1), ...open(0)];
   for (let i = 0; i < n; i++) {
     if (int(s, BAL.legendOdds) === 0) {
       const pool = open(3);
@@ -435,6 +450,10 @@ function rollChoices(s: GameState, seat: number, why: AugWhy, not: readonly AugI
     }
     // VIP 고객이라도 골드와 프리즘이 모두 동났으면 실버로 채운다
     if (vip && out.length <= i && open(0).length) out.push(pick(s, open(0)));
+  }
+  if (p.compass === 1 && why !== 'copy' && out.length && !out.some((a) => AUGS_BY_TIER[2].includes(a) || AUGS_BY_TIER[3].includes(a))) {
+    const pool = open(2);
+    if (pool.length) out[int(s, out.length)] = pick(s, pool);
   }
   return out;
 }
@@ -1119,7 +1138,9 @@ function act(c: Ctx, a: Action): void {
   const t = s.stack[s.stack.length - 1];
   const p = s.players[s.cur];
   switch (a.t) {
+    case 'compass': p.compass = 1; break;
     case 'roll':
+      if (a.hold) p.hold = 1;
       s.stack.pop();
       s.stack.push({
         k: 'dice', phase: 0, dice: rollDice(c, a.th, false, diceCount(s)), single: isSingle(s), nudge: 0, run: false, wasJailed: p.jailed,
@@ -1154,6 +1175,12 @@ function act(c: Ctx, a: Action): void {
     case 'aug': {
       const k = t as T<'askAug'>;
       s.stack.pop();
+      if (k.why !== 'copy') {
+        // 둘 다 기다리면 한 번에 하나씩만 쓴다
+        const q = s.players[k.seat];
+        if (q.hold === 1) q.hold = 2;
+        else if (q.compass === 1) q.compass = 2;
+      }
       gainAug(c, k.seat, k.choices[a.i]);
       break;
     }

@@ -73,6 +73,36 @@ test('증강을 고를 때 화면이 짧아도 받지 않기가 보이고 눌린
   expect(errors).toEqual([]);
 });
 
+test('숨은 행동 두 가지가 화면에서 된다', async ({ page }) => {
+  const errors = watch(page);
+  const state = mk(2);
+  const seats = ['하나', '두리'].map((name) => ({ name, look: [0, 0, 0, 0, 0], ai: null, online: true, standIn: false }));
+  await page.addInitScript((v) => { if (!localStorage.getItem('world-trip.save.v1')) localStorage.setItem('world-trip.save.v1', v); }, JSON.stringify({ seats, state }));
+  await page.goto('/?q=low&debug&draw=2&speed=100');
+  await page.getByRole('button', { name: /^이어하기/ }).click();
+  const me = (): Promise<{ compass: number; hold: number }> => page.evaluate(() => JSON.parse(localStorage.getItem('world-trip.save.v1')!).state.players[0]);
+  await page.locator('.cam', { hasText: '전체' }).click();
+  await page.waitForTimeout(2500);
+  const log = await page.locator('.log').innerText();
+  const at = await page.evaluate(() => {
+    const { stage } = (window as unknown as { __trip: { stage: { canvas: HTMLElement; compass(): { x: number; y: number } } } }).__trip;
+    const r = stage.canvas.getBoundingClientRect();
+    const c = stage.compass();
+    return { x: r.left + c.x, y: r.top + c.y };
+  });
+  for (let i = 0; i < 6; i++) await page.mouse.click(at.x, at.y);
+  expect((await me()).compass).toBe(0);
+  await page.mouse.click(at.x, at.y);
+  await expect.poll(async () => (await me()).compass).toBe(1);
+  expect(await page.locator('.log').innerText()).toBe(log);
+  await page.locator('#roll').hover();
+  await page.mouse.down();
+  await page.waitForTimeout(7000);
+  await page.mouse.up();
+  await expect.poll(async () => (await me()).hold).toBe(1);
+  expect(errors).toEqual([]);
+});
+
 test('꾸민 외형이 저장되고 다시 열어도 남아 있다', async ({ page }) => {
   const errors = watch(page);
   await page.goto('/?q=low&debug&draw=2');

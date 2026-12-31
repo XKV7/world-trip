@@ -70,6 +70,16 @@ export const BAL = {
   legendOdds: 1000,
 } as const;
 
+/** 숨은 행동. 화면 어디에도 설명하지 않는다. 저마다 한 게임에 한 번 */
+export const SECRET = {
+  /** 지도의 나침반을 잇달아 누르는 횟수와, 이어진 것으로 보는 간격(ms) */
+  compassTaps: 7,
+  compassGap: 1500,
+  /** 굴리기 버튼을 누르고 있는 시간(ms) */
+  holdMin: 6600,
+  holdMax: 7600,
+} as const;
+
 /** 증강 효과 숫자 */
 export const AUG = {
   salaryPlus: 40,

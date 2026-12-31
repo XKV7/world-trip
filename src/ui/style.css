@@ -191,6 +191,9 @@ input, select { min-height: 44px; padding: 6px 12px; border: 2px solid var(--lin
 .front b { font-family: var(--head); font-weight: 400; font-size: 25px; line-height: 1.15; } .front .desc { font-size: 15px; flex: 1; } .front .take { width: 100%; padding: 9px; border-radius: 10px; background: var(--ink); color: #fff; font-weight: 700; }
 .augcard.long .front { padding-top: 14px; gap: 6px; } .augcard.long .desc { font-size: 13px; line-height: 1.32; }
 .augcard:hover .take { background: var(--orange); color: #2b1500; }
+.augpicker { display: grid; gap: 8px; width: min(760px, 100%); } .augpicker .seg { justify-content: center; }
+.auglistpick { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)); align-content: start; grid-auto-rows: max-content; gap: 8px; height: max(150px, min(480px, 100vh - 230px)); overflow-y: auto; overscroll-behavior: contain; padding: 2px; }
+.augpick { display: grid; gap: 2px; text-align: left; min-height: 48px; padding: 8px 12px; border: 0; border-left: 8px solid #b9c7ca; border-radius: 10px; background: var(--paper); color: var(--ink); } .augpick.t1 { border-left-color: #e9ac1f; } .augpick.t2 { border-left-color: #3fb8a5; } .augpick b { font-size: 16px; } .augpick span { font-size: 13px; color: var(--ink2); }
 @keyframes deal { from { transform: translateY(70px); opacity: 0; } }
 @keyframes reveal { from { transform: rotateY(180deg); } }
 /* 화면이 짧아도 받지 않기와 다시 뽑기는 늘 보이게 아래에 붙인다 */

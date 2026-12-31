@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { BOARD } from '../data/board';
 import { LAND, MAP_H, MAP_W } from '../data/worldmap';
+import { COMPASS } from './layout';
 import { SAND, SAND_EDGE, SEA, SEA_DEEP, SEATS } from './palette';
 
 type G = CanvasRenderingContext2D;
@@ -88,7 +89,7 @@ export function worldTexture(size: number): THREE.CanvasTexture {
     hop(1010, 330, 1100, 850, -120);
     g.setLineDash([]);
     // 나침반
-    g.translate(150, 800);
+    g.translate(COMPASS.x, COMPASS.y);
     g.strokeStyle = 'rgba(255,246,227,0.55)';
     g.lineWidth = 4;
     g.beginPath(); g.arc(0, 0, 66, 0, 7); g.stroke();

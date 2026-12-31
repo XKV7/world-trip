@@ -26,6 +26,8 @@ export interface Place {
 
 const HX = IN_W / 2;
 const HZ = IN_H / 2;
+/** 지도에 그려진 나침반: 그림 속 자리와 반지름(그림 좌표) */
+export const COMPASS = { x: 150, y: 800, r: 82 };
 const OX = HX + DEPTH / 2;
 const OZ = HZ + DEPTH / 2;
 

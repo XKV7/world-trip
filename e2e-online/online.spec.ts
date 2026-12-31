@@ -79,6 +79,18 @@ test('방 만들기, 코드 입장, 새로고침 복귀, 중복 전송, 방장 �
   await same([a, b]);
   await playUntil([a, b], async () => (await round(a)) >= 4, 60_000);
 
+  // 숨은 행동은 상태만 맞추고 상대 화면의 기록에는 아무것도 남기지 않는다
+  const ready = (p: Page): Promise<boolean> => evalS(p, "s.controls(s.state.cur) && s.state.stack.at(-1).k === 'askTurn' && !s.state.players[s.state.cur].compass");
+  await playUntil([a, b], async () => (await ready(a)) || (await ready(b)), 60_000);
+  const [doer, other] = (await ready(a)) ? [a, b] : [b, a];
+  await same([a, b]);
+  const quiet = await other.locator('.log').innerText();
+  await evalS(doer, "s.submit({ t: 'compass' })");
+  await expect.poll(() => evalS(other, 's.state.players[s.state.cur].compass')).toBe(1);
+  await same([a, b]);
+  expect(await other.locator('.log').innerText()).toBe(quiet);
+  await expect(other.locator('.pop, .banner')).toHaveCount(0);
+
   // 같은 쓰기를 두 번 보내도 한 번만 적용된다
   await same([a, b]);
   const mover = (await a.locator('.dock button, .overlay:not([hidden]) button').count()) ? a : b;

@@ -6,7 +6,8 @@ import { BoardView, type Mat } from './board';
 import { CameraRig } from './camera';
 import { DiceView } from './diceView';
 import { Fx } from './fx';
-import { PLACES, TILE_TOP } from './layout';
+import { MAP_H, MAP_W } from '../data/worldmap';
+import { COMPASS, IN_H, IN_W, PLACES, TILE_TOP } from './layout';
 import { Timeline } from './timeline';
 import { Token } from './token';
 
@@ -27,6 +28,8 @@ export class Stage {
   quality: Quality;
   /** 칸이나 말을 눌렀을 때 */
   onPick: (p: { tile: number; seat: number }) => void = () => {};
+  /** 지도에 그려진 나침반을 눌렀을 때. 화면 자리 */
+  onCompass: (x: number, y: number) => void = () => {};
   onFrame: (dt: number) => void = () => {};
   fps = 60;
   private vertex: THREE.Material;
@@ -283,6 +286,14 @@ export class Stage {
     c.addEventListener('pointercancel', up);
     c.addEventListener('wheel', (e) => { e.preventDefault(); this.rig.zoom(Math.exp(e.deltaY * 0.0011)); }, { passive: false });
   }
+  /** 화면에 보이는 나침반의 자리와 누를 수 있는 반지름. 작게 보여도 손가락으로 누를 만큼은 준다 */
+  compass(): { x: number; y: number; r: number } | null {
+    const wx = (COMPASS.x / MAP_W - 0.5) * IN_W;
+    const wz = (COMPASS.y / MAP_H - 0.5) * IN_H;
+    const p = this.project(wx, 0, wz);
+    const e = this.project(wx + (COMPASS.r / MAP_W) * IN_W, 0, wz);
+    return p.ok ? { x: p.x, y: p.y, r: Math.max(24, Math.hypot(e.x - p.x, e.y - p.y)) } : null;
+  }
   private tap(x: number, y: number): void {
     if (this.look3) return;
     const r = this.canvas.getBoundingClientRect();
@@ -293,5 +304,8 @@ export class Stage {
     const hits = ray.intersectObjects(this.tokens.map((t) => t.group).filter((g) => g.visible), true);
     const seat = hits.length ? this.tokens.findIndex((t) => { let o: THREE.Object3D | null = hits[0].object; while (o && o !== t.group) o = o.parent; return !!o; }) : -1;
     this.onPick({ tile, seat });
+    if (tile >= 0 || seat >= 0) return;
+    const c = this.compass();
+    if (c && Math.hypot(x - r.left - c.x, y - r.top - c.y) <= c.r) this.onCompass(c.x, c.y);
   }
 }

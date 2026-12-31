@@ -1,6 +1,5 @@
-import { AUG_BY_ID, type AugId, TIER_NAMES } from '../data/augments';
+import { AUG_BY_ID, TIER_NAMES } from '../data/augments';
 import { BAL, MODES } from '../data/balance';
-import { BOARD, CITIES, REGIONS, SIZE, TRANSPORTS } from '../data/board';
 import type { Stage } from '../view/stage';
 import { tierOdds } from '../engine/calc';
 import { btn, h } from './dom';
@@ -8,10 +7,7 @@ import { guessQuality, saveSettings, settings } from './settings';
 import { sound } from './sound';
 import { oddsText } from './text';
 
-/** 숫자가 최근에 바뀐 증강. 설명은 증강 데이터에서 그대로 가져와 어긋나지 않는다 */
-const CHANGED: readonly AugId[] = ['punctual', 'charter', 'ceiling', 'phoenix'];
 const ODDS = oddsText(tierOdds(BAL.tiers)).map((v, t) => `${TIER_NAMES[t]} ${v}`).join(', ');
-const LABS = BOARD.filter((t) => t.kind === 'lab').length;
 
 /** 설정과 나가기 */
 export function menuPanel(stage: Stage, changed: () => void, leave: (() => void) | null, code = ''): HTMLElement {
@@ -44,12 +40,6 @@ export function menuPanel(stage: Stage, changed: () => void, leave: (() => void)
       stage.autoQuality = v === 'auto';
       stage.setQuality(v === 'auto' ? guessQuality() : v);
     }),
-    h('details', { class: 'help' }, h('summary', {}, '최근에 바뀐 숫자'),
-      h('ul', {},
-        h('li', {}, `보드 ${SIZE}칸: 지역 ${REGIONS.length}곳, 도시 ${CITIES.length}곳, 교통 ${TRANSPORTS.length}곳, 증강 연구소 ${LABS}곳. 도시마다 랜드마크가 다르다.`),
-        h('li', {}, `증강 확률: ${ODDS}. 시작 증강부터 끝까지 똑같다.`),
-        h('li', {}, '증강 다시 뽑기: 한 게임에 1번. 받지 않고 넘어갈 수도 있다.'),
-        ...CHANGED.map((id) => h('li', {}, `${AUG_BY_ID[id].name} (${TIER_NAMES[AUG_BY_ID[id].tier]}): ${AUG_BY_ID[id].text}`)))),
     h('details', { class: 'help' }, h('summary', {}, '조작과 규칙 요약'),
       h('ul', {},
         h('li', {}, '보드: 마우스 끌기 회전, 오른쪽 끌기 이동, 휠 확대. 손가락 하나 이동, 둘 확대와 회전.'),

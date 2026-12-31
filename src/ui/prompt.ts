@@ -75,7 +75,7 @@ export class Prompt {
       case 'askTurn': this.turn(); return;
       case 'askSpace': this.tiles('어디로 날아갈까?', legalActions(s).map((a) => (a as Of<'go'>).tile), (tile) => this.act({ t: 'go', tile }), null, '여기로 출발'); return;
       case 'dice': this.dice(t); return;
-      case 'askAug': this.augments(t.choices, t.rerolled, { setup: '시작 증강', pass: '출발 통과 증강', lab: '증강 연구소', copy: '복제할 증강' }[t.why], seat, t.why); return;
+      case 'askAug': this.augments(t.choices, legalActions(s).some((a) => a.t === 'augReroll'), { setup: '시작 증강', pass: '출발 통과 증강', lab: '증강 연구소', copy: '복제할 증강' }[t.why], seat, t.why); return;
       case 'askBuy': {
         const land = landCost(p, t.tile);
         this.lots(t.tile, legalActions(s).filter((a): a is Of<'buy'> => a.t === 'buy').map((a) => a.lvl), (l) => land + buildCost(p, t.tile, 0, l), (lvl) => ({ t: 'buy', lvl }), '살까?', '사지 않기');
@@ -352,7 +352,7 @@ export class Prompt {
   }
 
   // ───────────── 증강 ─────────────
-  private augments(ids: readonly (keyof typeof AUG_BY_ID)[], rerolled: boolean, title: string, seat: number, why: AugWhy): void {
+  private augments(ids: readonly (keyof typeof AUG_BY_ID)[], redraw: boolean, title: string, seat: number, why: AugWhy): void {
     const s = this.s;
     const p = s.players[seat];
     const row = h('div', { class: 'augcards', 'data-n': ids.length }, ids.map((id, i) => {
@@ -371,7 +371,7 @@ export class Prompt {
       why === 'copy' ? null : h('p', { class: 'odds' }, h('span', {}, '한 장마다'), oddsText(tierOdds(tierRow(p, why))).map((v, t) => h('em', { class: `t${t}` }, `${TIER_NAMES[t]} ${why === 'setup' && v === '0%' ? '1바퀴부터' : v}`))),
       row,
       p.augs.length ? h('details', { class: 'mine' }, h('summary', {}, `가진 증강 ${p.augs.length}개`), h('ul', { class: 'auglist' }, p.augs.map((a) => augRow(s, seat, a)))) : null,
-      h('footer', {}, rerolled ? null : btn('다시 뽑기 (한 번)', () => this.act({ t: 'augReroll' }), 'ghost'), peek)));
+      h('footer', {}, redraw ? btn('다시 뽑기 (게임당 한 번)', () => this.act({ t: 'augReroll' }), 'ghost') : null, peek)));
     this.overlay.hidden = false;
     sound.play('card');
   }

@@ -34,7 +34,7 @@ export function newGame(o: NewGame): GameState {
     players: Array.from({ length: n }, (): Player => ({
       cash: BAL.startCash[n], pos: 0, alive: true, laps: 0, jailed: false, jailTries: 0,
       space: false, seized: false, extra: false, augs: [], banned: [], cards: [], held: [], passes: 0,
-      teleportAt: 0, twiceAt: 0, proxyAt: 0, nudgeAt: 0, rerollAt: 0, fourthAt: 0, co: -1, cap: -1, stamps: 0, swap: false, ghostUntil: 0, ghostHits: 0, out: 0,
+      teleportAt: 0, twiceAt: 0, proxyAt: 0, nudgeAt: 0, rerollAt: 0, fourthAt: 0, co: -1, cap: -1, stamps: 0, swap: false, redrawn: false, ghostUntil: 0, ghostHits: 0, out: 0,
     })),
     owner: new Array<number>(SIZE).fill(-1), lvl: new Array<number>(SIZE).fill(0), dark: {}, dev: {}, buzz: {},
     fund: 0, bank: 0, deck: KEYS.map((k) => k.id), used: [], festival: -1, strike: -1, snowRound: -1,
@@ -109,7 +109,7 @@ export function legalActions(s: GameState): Action[] {
       return [0, -1, 1].filter((d) => t.dice.reduce((a, b) => a + b, 0) + d >= 1).map((d) => ({ t: 'nudge', d }));
     case 'askAug': {
       const r: Action[] = t.choices.map((_, i) => ({ t: 'aug', i }));
-      if (!t.rerolled) r.push({ t: 'augReroll' });
+      if (!t.rerolled && !s.players[t.seat].redrawn) r.push({ t: 'augReroll' });
       return r;
     }
     case 'askBuy': {
@@ -1157,6 +1157,7 @@ function act(c: Ctx, a: Action): void {
       const k = t as T<'askAug'>;
       k.choices = rollChoices(s, k.seat, k.why, k.choices);
       k.rerolled = true;
+      s.players[k.seat].redrawn = true;
       break;
     }
     case 'pass':

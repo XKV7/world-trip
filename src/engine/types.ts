@@ -41,6 +41,8 @@ export interface Player {
   stamps: number;
   /** 맞교환을 아직 안 썼다 */
   swap: boolean;
+  /** 증강 다시 뽑기를 썼다 (한 게임에 한 번) */
+  redrawn: boolean;
   /** 기사회생을 기다리는 마지막 라운드 (0이면 아님)와 그동안 상대가 내 땅을 밟은 횟수 */
   ghostUntil: number;
   ghostHits: number;

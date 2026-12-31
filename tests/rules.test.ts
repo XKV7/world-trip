@@ -541,6 +541,24 @@ describe('빚과 파산', () => {
   });
 });
 
+describe('증강 다시 뽑기', () => {
+  it('사람마다 한 게임에 한 번만 쓴다', () => {
+    const s = mk(2);
+    const ask = (g: GameState, seat: number): ReturnType<typeof play> => {
+      const t = clone(g);
+      t.stack = [{ k: 'endTurn' }, { k: 'askAug', seat, why: 'lab', choices: ['even'], rerolled: false }];
+      return play(t);
+    };
+    const can = (g: GameState, seat: number): boolean => ask(g, seat).legal().some((a) => a.t === 'augReroll');
+    expect([can(s, 0), can(s, 1)]).toEqual([true, true]);
+    const used = ask(s, 0).do({ t: 'augReroll' });
+    expect(used.legal().some((a) => a.t === 'augReroll')).toBe(false);
+    // 다음 증강을 고를 때도 못 쓰고, 다른 사람은 쓸 수 있다
+    expect([can(used.s, 0), can(used.s, 1)]).toEqual([false, true]);
+    expect(() => ask(used.s, 0).do({ t: 'augReroll' })).toThrow();
+  });
+});
+
 describe('증강 등급 확률', () => {
   it('표시하는 확률은 합이 100이고 실제로 나오는 비율과 같다', () => {
     const s = mk();

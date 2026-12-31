@@ -357,7 +357,7 @@ export class Prompt {
     const p = s.players[seat];
     const row = h('div', { class: 'augcards', 'data-n': ids.length }, ids.map((id, i) => {
       const d = AUG_BY_ID[id];
-      return h('button', { type: 'button', class: `augcard t${d.tier}`, style: `--i:${i}`, onclick: () => this.act({ t: 'aug', i }) },
+      return h('button', { type: 'button', class: `augcard t${d.tier}${d.text.length > 70 ? ' long' : ''}`, style: `--i:${i}`, onclick: () => this.act({ t: 'aug', i }) },
         h('span', { class: 'inner' },
           h('span', { class: 'back', 'aria-hidden': 'true' }),
           h('span', { class: 'front' }, h('em', {}, TIER_NAMES[d.tier]), h('b', {}, d.name), h('span', { class: 'desc' }, d.text), h('span', { class: 'take' }, '고르기'))));
@@ -371,8 +371,8 @@ export class Prompt {
       why === 'copy' ? null : h('p', { class: 'odds' }, h('span', {}, '한 장마다'), oddsText(tierOdds(tierRow(p))).map((v, t) => h('em', { class: `t${t}` }, `${TIER_NAMES[t]} ${v}`))),
       row,
       p.augs.length ? h('details', { class: 'mine' }, h('summary', {}, `가진 증강 ${p.augs.length}개`), h('ul', { class: 'auglist' }, p.augs.map((a) => augRow(s, seat, a)))) : null,
-      h('footer', {}, redraw ? btn('다시 뽑기 (게임당 한 번)', () => this.act({ t: 'augReroll' }), 'ghost') : null,
-        legalActions(s).some((a) => a.t === 'pass') ? btn('받지 않기', () => this.act({ t: 'pass' }), 'ghost') : null, peek)));
+      h('footer', {}, redraw ? btn('다시 뽑기 (게임당 1번)', () => this.act({ t: 'augReroll' }), 'ghost') : null,
+        legalActions(s).some((a) => a.t === 'pass') ? btn('받지 않기', () => this.act({ t: 'pass' }), 'ghost skip') : null, peek)));
     this.overlay.hidden = false;
     sound.play('card');
   }

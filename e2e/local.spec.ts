@@ -55,6 +55,24 @@ test('칸 수가 다른 옛 보드의 저장은 이어하기에 나오지 않는
   expect(errors).toEqual([]);
 });
 
+test('증강을 고를 때 화면이 짧아도 받지 않기가 보이고 눌린다', async ({ page }) => {
+  const errors = watch(page);
+  const state = mk(2);
+  state.stack = [{ k: 'endTurn' }, { k: 'askAug', seat: 0, why: 'pass', choices: ['even', 'phoenix', 'charter'], rerolled: false }];
+  const seats = ['하나', '두리'].map((name) => ({ name, look: [0, 0, 0, 0, 0], ai: null, online: true, standIn: false }));
+  await page.addInitScript((v) => localStorage.setItem('world-trip.save.v1', v), JSON.stringify({ seats, state }));
+  await page.goto('/?q=low&debug&draw=2');
+  await page.getByRole('button', { name: /^이어하기/ }).click();
+  const skip = page.getByRole('button', { name: '받지 않기' });
+  for (const [width, height] of [[740, 360], [360, 560], [390, 844], [1280, 720]]) {
+    await page.setViewportSize({ width, height });
+    await expect(skip).toBeInViewport({ ratio: 1 });
+  }
+  await skip.click();
+  await expect(page.locator('.augmodal')).toBeHidden();
+  expect(errors).toEqual([]);
+});
+
 test('꾸민 외형이 저장되고 다시 열어도 남아 있다', async ({ page }) => {
   const errors = watch(page);
   await page.goto('/?q=low&debug&draw=2');

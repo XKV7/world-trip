@@ -174,7 +174,7 @@ input, select { min-height: 44px; padding: 6px 12px; border: 2px solid var(--lin
 .lands li { display: grid; grid-template-columns: auto 1fr auto 62px; gap: 8px; align-items: center; padding: 4px 0; } .lands b { text-align: right; font-variant-numeric: tabular-nums; } .lands small { color: var(--ink2); }
 
 /* 증강 고르기 */
-.overlay { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(8, 42, 48, .62); pointer-events: auto; padding: 12px; overflow: auto; }
+.overlay { position: absolute; inset: 0; display: grid; place-items: safe center center; background: rgba(8, 42, 48, .62); pointer-events: auto; padding: 12px; overflow: auto; }
 .augmodal { display: grid; gap: 16px; justify-items: center; width: 100%; }
 .augmodal > header { display: flex; gap: 12px; align-items: center; color: var(--paper); } .augmodal h2 { font-size: 29px; } .augmodal .mark { width: 34px; height: 34px; }
 .odds { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 6px; font-size: 13px; font-variant-numeric: tabular-nums; } .odds span { color: #cfe3e1; }
@@ -189,12 +189,15 @@ input, select { min-height: 44px; padding: 6px 12px; border: 2px solid var(--lin
 .t1 .front { border-top-color: #e9ac1f; } .t2 .front { border-top-color: #3fb8a5; background: #f1fffa; }
 .t3 .front { border-top-color: #8b4fd6; background: linear-gradient(120deg, #ffd9ec, #ffe9a8 35%, #b8f1ff 70%, #dcc8ff); box-shadow: 0 0 0 4px #ffe08a, 0 0 34px 8px rgba(255, 214, 92, .75); }
 .front b { font-family: var(--head); font-weight: 400; font-size: 25px; line-height: 1.15; } .front .desc { font-size: 15px; flex: 1; } .front .take { width: 100%; padding: 9px; border-radius: 10px; background: var(--ink); color: #fff; font-weight: 700; }
+.augcard.long .front { padding-top: 14px; gap: 6px; } .augcard.long .desc { font-size: 13px; line-height: 1.32; }
 .augcard:hover .take { background: var(--orange); color: #2b1500; }
 @keyframes deal { from { transform: translateY(70px); opacity: 0; } }
 @keyframes reveal { from { transform: rotateY(180deg); } }
-.augmodal footer { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; } .augmodal .btn.ghost { color: var(--paper); background: rgba(14, 44, 52, .88); border-color: rgba(255, 248, 234, .55); text-decoration: none; }
+/* 화면이 짧아도 받지 않기와 다시 뽑기는 늘 보이게 아래에 붙인다 */
+.augmodal footer { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; position: sticky; bottom: calc(2px + var(--safe-b)); z-index: 3; } .augmodal .btn.ghost { color: var(--paper); background: rgba(14, 44, 52, .88); border-color: rgba(255, 248, 234, .55); text-decoration: none; }
 .augmodal .mine { color: var(--paper); max-width: 560px; } .augmodal .mine summary { min-height: 44px; display: grid; place-items: center; cursor: pointer; } .augmodal .mine span { color: #cfe3e1; } .augmodal .mine em { color: var(--ink); }
 .peeking .overlay { background: none; pointer-events: none; place-items: end center; padding-bottom: calc(24px + var(--safe-b)); } .peeking .augmodal > :not(footer), .peeking .augmodal footer > :not(.peek) { display: none; }
+.augmodal .btn.skip { background: var(--paper); color: var(--ink); border-color: var(--paper); font-weight: 700; }
 .peeking .augmodal .btn.peek { background: var(--orange); color: #2b1500; border-color: var(--orange-d); }
 
 /* 메뉴와 결과 */
@@ -265,9 +268,16 @@ input, select { min-height: 44px; padding: 6px 12px; border: 2px solid var(--lin
   .overlay { padding: 8px; } .augcards { gap: 8px; flex-direction: column; width: 100%; } .augcard { width: 100%; height: 118px; } .augcards[data-n='5'] .augcard { height: 98px; }
   .front { display: grid; grid-template-columns: auto 1fr; gap: 3px 8px; align-content: center; justify-items: start; text-align: left; padding: 8px 84px 8px 14px; border-top: 0; border-left: 10px solid #b9c7ca; } .t1 .front { border-left-color: #e9ac1f; } .t2 .front { border-left-color: #3fb8a5; } .t3 .front { border-left-color: #8b4fd6; }
   .front b { font-size: 20px; } .front .desc { grid-column: 1 / -1; font-size: 13.5px; } .front .take { position: absolute; right: 10px; top: 50%; width: 64px; margin-top: -22px; height: 44px; line-height: 26px; }
-  .front em { align-self: center; }
+  .front em { align-self: center; } .augcard.long .front { padding-top: 6px; padding-bottom: 6px; gap: 2px 8px; } .augcard.long .desc { font-size: 12.5px; }
   .odds { gap: 4px; font-size: 12px; } .odds em { padding: 2px 5px; } .augmodal footer { gap: 6px; } .augmodal footer .btn { padding: 8px 11px; } .augmodal h2 { font-size: 23px; } .augmodal { gap: 10px; }
   .result { padding: 170px 6px 6px; place-items: end center; } .result .panel { padding: 12px 14px; } .result h2 { font-size: 27px; } .ranks li { padding: 4px 6px; } .ranks li span:last-child { font-size: 12.5px; }
+}
+/* 폰을 가로로 든 화면: 제목과 확률을 한 줄에, 카드는 낮고 넓게 */
+@media (max-height: 560px) and (min-width: 701px) {
+  .overlay { padding: 8px 12px; } .overlay:has(.augmodal) { background: rgba(8, 42, 48, .88); } .peeking .overlay:has(.augmodal) { background: none; } .augmodal .mine { display: none; } .augmodal { gap: 8px; grid-template-columns: auto auto; justify-content: center; align-items: center; } .augmodal > :not(header, .odds) { grid-column: 1 / -1; }
+  .augmodal h2 { font-size: 22px; } .augmodal .mark { width: 28px; height: 28px; } .augmodal > header p { font-size: 13px; }
+  .augcards { gap: 10px; } .augcard { width: min(236px, 30vw); height: clamp(190px, 100vh - 134px, 276px); } .augcards[data-n='5'] .augcard { width: 17.5vw; }
+  .front { padding: 10px 12px; gap: 6px; border-top-width: 10px; } .front b { font-size: 21px; } .front .desc { font-size: 13.5px; line-height: 1.35; } .front .take { padding: 5px; }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; } }
 
